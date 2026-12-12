@@ -25,12 +25,11 @@ For the full list, see [Detailed feature list](#detailed-feature-list).
 
 ### What you need
 
-| File or tool | Required? | What it provides |
+| File | Required? | What it provides |
 |---|---|---|
 | Amiga disk image `Ikari Warriors (1988)(Elite)[cr Flashtro][f 680x0 Flashtro][t +12 Flashtro].adf`, 901,120 bytes, SHA-1 `13bc8fe4c35ed69cb55c651da21989ee593d4209` | Yes | The game graphics, level, sounds, music, pictures and text |
-| Arcade ROM set `ikari.zip`: MAME's `ikari` set, "Ikari Warriors (US JAMMA)" | Optional | The arcade text font (the Amiga font is used without it) and the five arcade tracks for MD+. Split, merged and older sets all work. The other versions of the game (US set 1 and 2, US No Continues, Japan) do not work for MD+ on their own. The build checks the files inside by checksum; the list is in [`byo/README_BYO.md`](byo/README_BYO.md#arcade-rom-set-ikarizip) |
+| Arcade ROM set `ikari.zip`: MAME's `ikari` set, "Ikari Warriors (US JAMMA)" | Optional | The arcade text font (the Amiga font is used without it) and the five arcade tracks for MD+ (which also needs MAME, see your system's section below). Split, merged and older sets all work. The other versions of the game (US set 1 and 2, US No Continues, Japan) do not work for MD+ on their own. The build checks the files inside by checksum; the list is in [`byo/README_BYO.md`](byo/README_BYO.md#arcade-rom-set-ikarizip) |
 | A Genesis ROM containing the Sega logo: Altered Beast (USA, Europe), Forgotten Worlds (World) v1.1 or Rambo III (World) v1.1 | Optional | The Sega logo animation at power-on. Without it, the logo screen is about two seconds of black |
-| [MAME](https://www.mamedev.org/) | Only for MD+ | Records the arcade tracks from `ikari.zip` and saves them as audio files |
 
 The build checks every file you give it and tells you if one is not the expected version: the Amiga disk image by its SHA-1, the files inside `ikari.zip` by their checksums (the font ROM always, and with MD+ all the files MAME needs), and the Sega logo in the Genesis ROM byte for byte. A Genesis ROM without the logo is reported and the build goes on with a black logo screen.
 
@@ -44,30 +43,12 @@ The build checks every file you give it and tells you if one is not the expected
 
 Choose the section that matches your computer, or use Docker if you have it.
 
--   [**Docker**](#docker): The easiest option if you already have Docker, because there is nothing else to install. Python, Java, MAME and the build tools are all in the image.
--   [**macOS**](#macos): Needs Python 3.9 or newer and a Java JDK, and MAME for MD+.
--   [**Windows**](#windows): Needs Python 3.9 or newer and a Java JDK, and MAME for MD+.
--   [**Ubuntu**](#ubuntu): Needs Python 3.9 or newer with numpy, SciPy and Pillow, and a Java JDK, and MAME for MD+.
+-   [**Docker**](#docker): The easiest option if you already have Docker. Nothing else is installed on your computer: Python, Java, MAME and the build tools are all in the image.
+-   [**macOS**](#macos): Needs Python, a Java JDK, and MAME for MD+.
+-   [**Windows**](#windows): Needs Python, a Java JDK, and MAME for MD+.
+-   [**Ubuntu**](#ubuntu): Needs Python with numpy, SciPy and Pillow, a Java JDK, and MAME for MD+.
 
-### What the scripts need
-
-The scripts use what is already installed and skip anything they find. If something is missing, they show the exact command that would install it and ask before running it; nothing is installed without your yes. If you say no, you can run the command yourself (or install from the download page) and run the script again.
-
-| Tool | Download page | Windows | macOS | Ubuntu |
-|---|---|---|---|---|
-| Python 3.9 or newer | [python.org](https://www.python.org/downloads/) | `winget install -e --id Python.Python.3.12` | `brew install python` | `sudo apt-get install python3` |
-| A Java JDK, version 8 or newer | [adoptium.net](https://adoptium.net/) | `winget install -e --id EclipseAdoptium.Temurin.21.JDK` | `brew install openjdk` | `sudo apt-get install default-jdk-headless` |
-| MAME, tested with 0.261 and 0.289 (only for MD+) | [mamedev.org](https://www.mamedev.org/) | `winget install -e --id MAMEdev.MAME` | `brew install mame` | `sudo apt-get install mame` |
-| numpy, SciPy, Pillow | [PyPI](https://pypi.org/) | into `.venv` (see below) | into `.venv` (see below) | `sudo apt-get install python3-numpy python3-scipy python3-pil` |
-
-On Windows and macOS, numpy, SciPy and Pillow come from your Python if it already has them. Otherwise the script asks, then installs them from PyPI into a `.venv` folder inside the build folder, not into your system (delete `.venv` to remove them). To do it yourself, run these in the build folder (on Windows, use `.venv\Scripts\python.exe`):
-
-``` sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-```
-
-Docker installs nothing on your computer.
+The build scripts use the programs already on your computer. If one is missing, the script shows the exact command that would install it and asks before running it; nothing is installed without your yes. If you say no, you can run the command yourself, or install from the download page, and run the script again.
 
 ### Docker
 
@@ -103,6 +84,23 @@ Then [check the result](#check-the-result).
 
 ### macOS
 
+**What it needs:** Python 3.9 or newer, a Java JDK (version 8 or newer), and for MD+, MAME (tested with 0.261 and 0.289). If one is missing and you have [Homebrew](https://brew.sh), the script shows the command and asks before running it:
+
+``` sh
+brew install python
+brew install openjdk
+brew install mame
+```
+
+Download pages: [python.org](https://www.python.org/downloads/) · [adoptium.net](https://adoptium.net/) · [MAME for macOS](https://formulae.brew.sh/formula/mame)
+
+numpy, SciPy and Pillow come from your Python if it already has them. Otherwise the script asks, then installs them from PyPI into a `.venv` folder inside the build folder, not into your system (delete `.venv` to remove it). To do that yourself, run these in the build folder:
+
+``` sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
 Open Terminal, type `cd ` (with a space after it), drag the unzipped folder into the Terminal window and press Enter. Then run the following command (replace `YOUR_DISK.adf` with the correct filename):
 
 ``` sh
@@ -119,13 +117,30 @@ Then [check the result](#check-the-result).
 
 ### Windows
 
+**What it needs:** Python 3.9 or newer, a Java JDK (version 8 or newer), and for MD+, MAME (tested with 0.261 and 0.289). If one is missing, the script shows the `winget` command and asks before running it:
+
+``` powershell
+winget install -e --id Python.Python.3.12
+winget install -e --id EclipseAdoptium.Temurin.21.JDK
+winget install -e --id MAMEdev.MAME
+```
+
+Download pages: [python.org](https://www.python.org/downloads/) · [adoptium.net](https://adoptium.net/) · [mamedev.org](https://www.mamedev.org/)
+
+numpy, SciPy and Pillow come from your Python if it already has them. Otherwise the script asks, then installs them from PyPI into a `.venv` folder inside the build folder, not into your system (delete `.venv` to remove it). To do that yourself, run these in the build folder:
+
+``` powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
 Open PowerShell in the unzipped folder (in File Explorer, click the address bar, type `powershell` and press Enter), then run the following command (replace `YOUR_DISK.adf` with the correct filename):
 
 ``` powershell
 powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" -Arcade ikari.zip -Sega "Altered Beast (USA, Europe).zip"
 ```
 
-For arcade music, add `-MdPlus`. This also needs MAME (tested with 0.261 and 0.289); if the script does not find it, it offers to install it with winget, which puts it in `C:\MAME`. If you unpacked MAME from [mamedev.org](https://www.mamedev.org/) somewhere else, add `-Mame "C:\path\to\mame.exe"`:
+With arcade music, add `-MdPlus`. MAME installed with `winget` goes in `C:\MAME`, where the script finds it. If you unpacked MAME somewhere else, also add `-Mame "C:\path\to\mame.exe"`:
 
 ``` powershell
 powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" -Arcade ikari.zip -Sega "Altered Beast (USA, Europe).zip" -MdPlus -Mame "C:\path\to\mame.exe"
@@ -133,13 +148,18 @@ powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.ad
 
 If MAME is in `C:\MAME`, on the PATH, or in a folder named `mame` inside the unzipped folder, you can leave out `-Mame`.
 
-The script looks for Python 3.9 or newer and a Java JDK. If one is missing, it shows the exact `winget` command (see [What the scripts need](#what-the-scripts-need)) and asks before running it; without `winget`, it gives the download page. It then builds the ROM and prints its size and MD5.
-
 `-ExecutionPolicy Bypass` allows this script to run under the default Windows execution policy.
 
 Then [check the result](#check-the-result).
 
 ### Ubuntu
+
+**What it needs:** Python 3.9 or newer with numpy, SciPy and Pillow, a Java JDK, and for MD+, MAME (tested with 0.261 and 0.289). If something is missing, the script shows the command and asks before running it:
+
+``` sh
+sudo apt-get install --no-install-recommends python3 python3-numpy python3-scipy python3-pil default-jdk-headless
+sudo apt-get install --no-install-recommends mame
+```
 
 In your file manager, right-click inside the unzipped folder and choose "Open in Terminal" (or use `cd` to go to it). Then run the following command (replace `YOUR_DISK.adf` with the correct filename):
 
