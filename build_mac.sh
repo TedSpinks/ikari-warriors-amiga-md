@@ -1,16 +1,16 @@
 #!/bin/bash
 # Build Ikari Warriors for the Mega Drive on macOS, without Docker.
-#   ./build_mac.sh YOUR_DISK.adf [--arcade ikari.zip] [--sega ROM_OR_ZIP] [--out ikari.md] [--mdplus] [--mame PATH]
+#   ./build_mac.sh [YOUR_DISK.adf] [--arcade ikari.zip] [--sega ROM_OR_ZIP] [--out ikari.md] [--mdplus] [--mame PATH]
+# Files you do not name are looked for in this folder and recognised by checksum.
 # Uses the Python 3, Java JDK and MAME (only for --mdplus) already on this Mac. If one is missing, it tells you where to get it
 # and, if you have Homebrew, asks before installing it with brew. Nothing is installed without your yes.
 # Python packages (numpy, scipy, pillow): if your Python already has them they are used; otherwise they go into a private
 # environment in this folder (.venv), never into your system. No compiler is needed (the game code comes prebuilt in engine/).
 set -eu
 cd "$(dirname "$0")"
-if [ $# -lt 1 ]; then sed -n '2,3p' "$0"; exit 1; fi
 
 mdplus=0; out=ikari.md; mame=""; prev=""
-for a in "$@"; do
+for a in ${1+"$@"}; do
   if [ "$a" = "--mdplus" ]; then mdplus=1; fi
   if [ "$prev" = "--out" ]; then out="$a"; fi
   if [ "$prev" = "--mame" ]; then mame="$a"; fi
@@ -70,13 +70,13 @@ fi
 extra=""
 if [ "$mdplus" = 1 ] && [ -z "$mame" ]; then extra="--mame $mm"; fi
 # shellcheck disable=SC2086
-IKARI_WRAPPED=1 "$run_py" byo/build_ikari.py "$@" $extra
+IKARI_WRAPPED=1 "$run_py" byo/build_ikari.py ${1+"$@"} $extra
 
 echo "---"
 d="$(dirname "$out")"
-if [ "$mdplus" = 1 ]; then
-  ls -l "$d/$(basename "$out")" "$d/$(basename "${out%.*}").cue" "$d"/ikari_mdplus_0*.wav
+cue="$d/$(basename "${out%.*}").cue"
+if [ -f "$cue" ]; then   # the arcade music was made (with --mdplus, or by answering yes to the question)
+  ls -l "$d/$(basename "$out")" "$cue" "$d"/ikari_mdplus_0*.wav
 else
   ls -l "$d/$(basename "$out")"
 fi
-if [ "$mdplus" = 1 ]; then echo "Keep the ROM, the .cue file and the five .wav files together in the same folder."; fi

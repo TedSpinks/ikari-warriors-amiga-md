@@ -93,13 +93,14 @@ jobs:
         run: |
           set -u
           problems=""
-          if grep -q 'MD5_NORMAL' README.md; then
-            problems="${problems}README.md still has the MD5_NORMAL placeholder instead of the finished ROM's MD5.\n"
-          elif ! grep -Eq '^[0-9a-f]{32}$' README.md; then
-            problems="${problems}README.md has no MD5 (a line with just 32 hex characters) under 'Check the result'.\n"
-          fi
           if grep -q 'MD5_TBD' README.md; then
             problems="${problems}README.md: the MD5 table under 'Check the result' still has MD5_TBD in it.\n"
+          elif [ "$(grep -Ec '^\| .* \| [0-9a-f]{32} \|$' README.md)" -lt 4 ]; then
+            problems="${problems}README.md: the MD5 table under 'Check the result' needs all four MD5s.\n"
+          elif ! grep -Eq '^[0-9a-f]{32}$' README.md; then
+            problems="${problems}README.md has no MD5 on a line by itself under 'Check the result'.\n"
+          elif [ "$(grep -Em1 '^[0-9a-f]{32}$' README.md)" != "$(grep -Em1 '^\| .* \| [0-9a-f]{32} \|$' README.md | grep -Eo '[0-9a-f]{32}')" ]; then
+            problems="${problems}README.md: the MD5 on its own line and the first row of the MD5 table differ.\n"
           fi
           recorded=""
           [ -f engine/engine.sha256 ] && recorded=$(cut -d' ' -f1 engine/engine.sha256)

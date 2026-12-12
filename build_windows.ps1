@@ -1,14 +1,15 @@
 # Build Ikari Warriors for the Mega Drive on Windows 10 / 11, natively (no WSL, no Docker, no compiler).
 # Works with Windows PowerShell 5.1 (the one that comes with Windows 10) and with PowerShell 7.
 #
-#   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" [-Arcade ikari.zip] [-Sega "Altered Beast (USA, Europe).zip"] [-Out ikari.md] [-MdPlus] [-Mame "C:\MAME\mame.exe"]
+#   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 [-Disk "YOUR_DISK.adf"] [-Arcade ikari.zip] [-Sega "Altered Beast (USA, Europe).zip"] [-Out ikari.md] [-MdPlus] [-Mame "C:\MAME\mame.exe"]
 #
 # What it does: finds the Python 3.9+ and Java JDK already installed; if one is missing, it shows the exact winget command and asks
 # before running it. numpy, scipy and pillow come from your Python or a private .venv in this folder (also asked first). Builds the ROM and prints the
 # file sizes and the ROM's MD5. Run it again any time; finished setup steps are skipped.
-# -ExecutionPolicy Bypass only lets this one script run on a default Windows; it changes nothing permanently.
+# Files you do not name are looked for in this folder and recognised by checksum, so with your files in this folder
+# no options are needed. -ExecutionPolicy Bypass only lets this one script run on a default Windows; it changes nothing permanently.
 param(
-    [Parameter(Mandatory = $true)][string]$Disk,
+    [string]$Disk,
     [string]$Arcade,
     [string]$Sega,
     [string]$Out = 'ikari.md',
@@ -111,7 +112,7 @@ function Winget-Cmd([string]$id) {
 }
 
 # ---- the files you gave (made absolute before we change folder)
-$diskP = Full $Disk 'disk image'
+$diskP = $null; if ($Disk) { $diskP = Full $Disk 'disk image' }
 $arcP = $null; if ($Arcade) { $arcP = Full $Arcade 'arcade file' }
 $segP = $null; if ($Sega) { $segP = Full $Sega 'Sega ROM' }
 if (-not (Test-Path -LiteralPath (Join-Path $here 'byo\build_ikari.py'))) { Fail 'byo\build_ikari.py is not next to this script: run it from the unzipped release folder.' }
@@ -168,12 +169,12 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 # ---- build
-$buildArgs = @((Join-Path $here 'byo\build_ikari.py'), $diskP, '--out', $outP)
+$buildArgs = @((Join-Path $here 'byo\build_ikari.py'), '--out', $outP)
+if ($diskP) { $buildArgs += $diskP }
 if ($arcP) { $buildArgs += @('--arcade', $arcP) }
 if ($segP) { $buildArgs += @('--sega', $segP) }
 if ($Unlimited) { $buildArgs += '--unlimited' }
 if ($MdPlus) {
-    if (-not $arcP -or $arcP -notmatch '\.zip$') { Fail '-MdPlus needs -Arcade ikari.zip (the arcade music comes from your own ROM set).' }
     $mameExe = $null
     if ($Mame) { $mameExe = Full $Mame 'MAME' }
     else {
@@ -186,9 +187,12 @@ if ($MdPlus) {
         }
     }
     if (-not $mameExe) {
-        if (Ask-Run 'MAME (for -MdPlus; tested with 0.261 and 0.289)' (Winget-Cmd 'MAMEdev.MAME') 'https://www.mamedev.org/') {
-            & winget install -e --id MAMEdev.MAME
-            if (Test-Path -LiteralPath 'C:\MAME\mame.exe') { $mameExe = 'C:\MAME\mame.exe' }   # where the winget package puts it (not on the PATH)
+        $mameDir = Join-Path $here 'mame'
+        $cmd = Winget-Cmd 'MAMEdev.MAME'
+        if ($cmd) { $cmd = $cmd + ' --location "' + $mameDir + '"' }   # MAME's package is a self-extracting download: say where it goes, or winget asks
+        if (Ask-Run 'MAME (for -MdPlus; tested with 0.261 and 0.289)' $cmd 'https://www.mamedev.org/') {
+            & winget install -e --id MAMEdev.MAME --location $mameDir
+            if (Test-Path -LiteralPath (Join-Path $mameDir 'mame.exe')) { $mameExe = Join-Path $mameDir 'mame.exe' }
         }
     }
     if (-not $mameExe) { Fail 'MAME was still not found. If you unpacked it somewhere else, run this again with -Mame "C:\path\to\mame.exe".' }
@@ -211,4 +215,3 @@ $fs = [System.IO.File]::OpenRead($outP)
 try { $hash = ([BitConverter]::ToString($md5.ComputeHash($fs))).Replace('-', '').ToLower() } finally { $fs.Close() }
 Write-Host ('ROM MD5: ' + $hash)
 Write-Host ('The folder ' + (Join-Path (Get-Location).Path 'ikari_work') + ' holds data extracted from your disk: do not publish it.')
-if ($MdPlus) { Write-Host 'Keep the ROM, the .cue file and the five .wav files together in the same folder.' }

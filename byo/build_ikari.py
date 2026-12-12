@@ -167,16 +167,118 @@ def stage_sources(W, EX, jar):
             shutil.copy(src, dst)
 
 
+SEGA_MD5 = {'2ed5293e46abe1e74edeb96da0e7a618': 'Altered Beast (USA, Europe)',
+            'c4b93e3420db39c312c2b4ba2b2a493f': 'Forgotten Worlds (World) v1.1',
+            'd0140fde92f051cde0b986b854f28e99': 'Rambo III (World) v1.1'}
+SCAN_MAX = 16 * 1024 * 1024        # larger files are never read when looking for your files
+ROM_EXT = ('.md', '.bin', '.gen', '.smd')
+
+
+def ask(question):
+    """y/N question; None when nobody can answer (no keyboard, e.g. Docker without -it), False on Enter or anything but y."""
+    if not sys.stdin.isatty():
+        return None
+    try:
+        a = input(question + ' [y/N] ')
+    except EOFError:
+        return False
+    return a.strip().lower().startswith('y')
+
+
+def find_files(folders, skip):
+    """Look through the files directly in these folders (not subfolders) and recognise them by checksum, never by name.
+    Returns disks [path], disks inside zips [(zip, member)], arcade sets [(path, font ROM present, set files found)] and
+    Sega ROMs [(path, name)]. Nothing is changed or copied."""
+    disks, disks_zip, arcade, sega = [], [], [], []
+    seen = set()
+    set_sha = set(s for n, c, s in IKARI_SET)
+    for d in folders:
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            p = os.path.abspath(os.path.join(d, n))
+            if p in seen or p in skip or not os.path.isfile(p):
+                continue
+            seen.add(p)
+            ext = os.path.splitext(n)[1].lower()
+            try:
+                size = os.path.getsize(p)
+                if size > SCAN_MAX:
+                    continue
+                if ext == '.adf':
+                    if size == 901120 and sha1(open(p, 'rb').read()) == DISK_SHA1:
+                        disks.append(p)
+                elif ext == '.zip' and zipfile.is_zipfile(p):
+                    z = zipfile.ZipFile(p)
+                    shas = set()
+                    for i in z.infolist():
+                        if i.file_size <= 65536:
+                            shas.add(sha1(z.read(i)))
+                        elif i.file_size == 901120 and sha1(z.read(i)) == DISK_SHA1:
+                            disks_zip.append((p, i.filename))
+                        elif i.file_size <= 4 * 1024 * 1024 and i.filename.lower().endswith(ROM_EXT):
+                            m = hashlib.md5(z.read(i)).hexdigest()
+                            if m in SEGA_MD5:
+                                sega.append((p, SEGA_MD5[m]))
+                    nset = len(shas & set_sha)
+                    if nset:
+                        arcade.append((p, P7_SHA1 in shas, nset))
+                elif ext in ROM_EXT and size <= 4 * 1024 * 1024:
+                    m = hashlib.md5(open(p, 'rb').read()).hexdigest()
+                    if m in SEGA_MD5:
+                        sega.append((p, SEGA_MD5[m]))
+            except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError):
+                continue            # unreadable, encrypted or an unusual zip: not one of ours
+    return disks, disks_zip, arcade, sega
+
+
+def find_mame(given):
+    """MAME: --mame / MAME, the PATH, then on Windows the mame folder in the build folder (where the offered winget
+    command puts it), C:\\MAME and Program Files\\MAME."""
+    c = [given, os.environ.get('MAME'), shutil.which('mame')]
+    if os.name == 'nt':
+        c += [os.path.join(ROOT, 'mame', 'mame.exe'), r'C:\MAME\mame.exe',
+              os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'), 'MAME', 'mame.exe')]
+    for x in c:
+        if x and (os.path.isfile(x) or shutil.which(x)):
+            return os.path.abspath(x) if os.path.isfile(x) else shutil.which(x)
+    return None
+
+
+def offer_mame():
+    """Show the command that installs MAME on this system and ask before running it. Returns True if it ran."""
+    if os.name == 'nt':
+        # MAME's winget package is its self-extracting download: --location says where to unpack it (otherwise winget asks)
+        cmd, page = (['winget', 'install', '-e', '--id', 'MAMEdev.MAME', '--location', os.path.join(ROOT, 'mame')]
+                     if shutil.which('winget') else None), 'https://www.mamedev.org/'
+    elif sys.platform == 'darwin':
+        cmd, page = (['brew', 'install', 'mame'] if shutil.which('brew') else None), 'https://formulae.brew.sh/formula/mame'
+    else:
+        cmd, page = (['sudo', 'apt-get', 'install', '--no-install-recommends', 'mame'] if shutil.which('apt-get') else None), 'https://www.mamedev.org/'
+    print('')
+    print('MAME is missing (tested with 0.261 and 0.289).')
+    print('  Download page: ' + page)
+    if not cmd:
+        return False
+    print('  Command:       ' + ' '.join('"%s"' % a if ' ' in a else a for a in cmd))
+    if not ask('Run this command now?'):
+        return False
+    subprocess.run(cmd)
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser(description='Build Ikari Warriors for the Mega Drive from your own Amiga disk image.')
-    ap.add_argument('disk', help='Flashtro f 680x0 t 12 disk image (.adf)')
+    ap.add_argument('disk', nargs='?', help='Flashtro f 680x0 t 12 disk image (.adf); if left out, the build looks for it in this folder')
     ap.add_argument('--arcade', help='arcade ikari.zip or p7.3b (optional: arcade text font)')
     ap.add_argument('--sega', help='Genesis ROM or zip with the Sega logo (optional)')
     ap.add_argument('--unlimited', action='store_true', help='debug build: unlimited lives and section warp')
     ap.add_argument('--out', default='ikari.md', help='output ROM (default ikari.md)')
     ap.add_argument('--work', default='ikari_work', help='scratch folder (default ikari_work; deleted and recreated)')
     ap.add_argument('--mdplus', action='store_true', help='also make the MD+ CD-audio tracks next to the ROM: renders the music with MAME (needs --arcade ikari.zip)')
-    ap.add_argument('--mame', default=os.environ.get('MAME', 'mame'), help='MAME program for --mdplus (default: mame on the PATH)')
+    ap.add_argument('--mame', help='MAME program for --mdplus (default: MAME on the PATH; on Windows also the mame folder here, or C:\\MAME)')
     ap.add_argument('--rebuild-engine', action='store_true', help='compile the game code yourself (needs clang with the m68k target and GNU as) instead of using the prebuilt engine in engine/')
     ap.add_argument('--save-engine', metavar='DIR', help='with --rebuild-engine: also copy the engine ROM and its data layout to DIR (this is how engine/ is made; the files hold no game data)')
     ap.add_argument('--gas'); ap.add_argument('--xgm2tool')
@@ -185,19 +287,77 @@ def main():
     for label, f in (('disk image', args.disk), ('arcade file', args.arcade), ('Sega ROM', args.sega)):
         if f and not os.path.isfile(f):
             die('%s not found: %s' % (label, f))
+
+    # files you did not name are looked for in this folder (and the output folder), and recognised by checksum only
+    if not (args.disk and args.arcade and args.sega) and not os.environ.get('IKARI_NO_SEARCH'):   # IKARI_NO_SEARCH=1: release checks of the builds without the optional files
+        here = os.getcwd()
+        folders = [here, os.path.dirname(os.path.abspath(args.out))]
+        skip = set(os.path.abspath(f) for f in (args.disk, args.arcade, args.sega, args.out) if f)
+        print('0/6 looking for your files in %s' % here)
+        disks, disks_zip, arcade, sega = find_files(folders, skip)
+        if not args.disk:
+            if disks:
+                args.disk = disks[0]
+                print('    disk image: %s (SHA-1 checked)' % os.path.basename(args.disk))
+            elif disks_zip:
+                die('the disk image is inside %s (%s): unzip it into this folder and run this again' % disks_zip[0])
+            else:
+                die('no disk image given, and none found in %s. Put the disk image (901,120 bytes, SHA-1 %s) in this folder, '
+                    'or give its name.' % (here, DISK_SHA1))
+        if not args.arcade:
+            fonts = [a for a in arcade if a[1]]
+            best = ([a for a in fonts if a[2] == len(IKARI_SET)] or fonts or [None])[0]
+            if best:
+                args.arcade = best[0]
+                print('    arcade set: %s: font ROM (p7.3b) found, so the arcade font will be used' % os.path.basename(best[0]))
+                if best[2] == len(IKARI_SET):
+                    print('        all %d files of the US JAMMA set found, so the arcade music (MD+) can be made' % len(IKARI_SET))
+                else:
+                    print('        MD+ needs all %d files of the US JAMMA set: %d found, missing %s'
+                          % (len(IKARI_SET), best[2], ', '.join(missing_set_files(best[0]))))
+            else:
+                print('    arcade set: none found, so the Amiga font will be used')
+            for a in arcade:
+                if not a[1] and a[0] != args.arcade:
+                    print('        %s has some arcade files but not the font ROM p7.3b: it is not the US JAMMA set '
+                          '(MAME\'s ikari)' % os.path.basename(a[0]))
+        if not args.sega:
+            if sega:
+                args.sega = sega[0][0]
+                print('    Sega ROM: %s (%s, MD5 checked)' % (os.path.basename(args.sega), sega[0][1]))
+            else:
+                print('    Sega ROM: none found, so the logo screen will be black')
+
+    if not args.disk:
+        die('no disk image given')
     adf = open(args.disk, 'rb').read()
     if sha1(adf) != DISK_SHA1:
         die('this is not the expected disk image (SHA-1 %s, expected %s). It must be the Flashtro f 680x0 t 12 version.'
             % (sha1(adf), DISK_SHA1))
+
+    if not args.mdplus and args.arcade and zipfile.is_zipfile(args.arcade) and not missing_set_files(args.arcade):
+        a = ask('Also make the arcade music for MD+? It needs MAME and takes a few minutes.')
+        if a:
+            args.mdplus = True
+        elif a is None:
+            print('    the arcade music (MD+) is not made: add --mdplus for it')
+
     if args.mdplus:   # checked before the build starts, so a missing file does not stop it halfway
         if not (args.arcade and zipfile.is_zipfile(args.arcade)):
-            die('--mdplus needs --arcade ikari.zip (the arcade music comes from your ROM set)')
+            die('--mdplus needs the arcade set ikari.zip (MAME\'s ikari, "Ikari Warriors (US JAMMA)"): none given or found')
         miss = missing_set_files(args.arcade)
         if miss:
             die('--mdplus: %s does not hold all the files of MAME\'s ikari set, "Ikari Warriors (US JAMMA)", which MAME runs to record the music. Missing (CRC32): %s. The full list is in byo/README_BYO.md.'
                 % (args.arcade, ', '.join('%s (%s)' % (n, c) for n, c, s in IKARI_SET if n in miss)))
-        if not (shutil.which(args.mame) or os.path.isfile(args.mame)):
-            die('--mdplus needs MAME (tested with 0.261 and 0.289): %s not found (give --mame PATH)' % args.mame)
+        mame = find_mame(args.mame)
+        if not mame and args.mame:
+            die('MAME not found: %s' % args.mame)
+        if not mame and offer_mame():
+            mame = find_mame(None)
+        if not mame:
+            die('the arcade music (MD+) needs MAME. Nothing was installed: install it (see above), then run this again.')
+        args.mame = mame
+        print('    MAME: %s' % mame)
         try:
             v = subprocess.run([args.mame, '-version'], capture_output=True, text=True, timeout=60).stdout.strip()
         except Exception:
@@ -311,6 +471,7 @@ def main():
         run([sys.executable, '-I', os.path.join(W, 'byo/render_tracks.py'), os.path.abspath(args.arcade), ren, '--mame', args.mame], quiet=False, what='MAME render')
         run([sys.executable, '-I', os.path.join(W, 'byo/mdtracks.py'), outd, os.path.splitext(os.path.basename(out_rom))[0]], quiet=False, what='MD+ tracks', env=dict(os.environ, IKARI_REN=ren))
         print('    ikari_mdplus_01..05.wav and a .cue named after the ROM are in %s' % outd)
+        print('    Keep the ROM, the .cue file and the five .wav files together in the same folder.')
     print('Done. The folder %s holds data extracted from your disk: do not publish it.' % W)
     if not os.environ.get('IKARI_WRAPPED'):   # the build scripts (macOS, Ubuntu, Windows) list the files themselves; Docker has no script, so list them here
         listed = [out_rom]
@@ -320,8 +481,6 @@ def main():
         print('---')
         for f in sorted(listed):
             print('%10d  %s' % (os.path.getsize(f), f))
-        if args.mdplus:
-            print('Keep the ROM, the .cue file and the five .wav files together in the same folder.')
 
 
 if __name__ == '__main__':

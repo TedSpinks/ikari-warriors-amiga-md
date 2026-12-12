@@ -39,6 +39,8 @@ The build checks every file you give it and tells you if one is not the expected
 2.  Put your Amiga disk image, and `ikari.zip` and the Sega ROM zip if you have them, in the unzipped folder.
 3.  Open a terminal in the unzipped folder, then follow the section below for your system.
 
+The build finds your files in the folder by checking their contents, whatever they are called, and tells you what it found. If your `ikari.zip` has everything MD+ needs, it asks whether to make the arcade music too. To use files from another folder, give their names (see `byo/README_BYO.md`).
+
 ### Pick where you'll build
 
 Choose the section that matches your computer, or use Docker if you have it.
@@ -54,23 +56,23 @@ The build scripts use the programs already on your computer. If one is missing, 
 
 Your files are read from the folder you mount, and the ROM is written there too.
 
-Open a terminal in the unzipped folder (on Windows, use PowerShell: in File Explorer, click the address bar, type `powershell` and press Enter). Build the image once:
+#### Step 1: Build the Docker image (once)
+
+Open a terminal in the unzipped folder (on Windows, use PowerShell: in File Explorer, click the address bar, type `powershell` and press Enter), then run:
 
 ``` sh
 docker build --platform linux/amd64 -t ikari-md .
 ```
 
-Then build the ROM (the same command works on macOS, Linux and Windows PowerShell). Replace `YOUR_DISK.adf` with the correct filename:
+#### Step 2: Build the ROM
+
+In the same terminal, run (the same command works on macOS, Linux and Windows PowerShell):
 
 ``` sh
-docker run --rm --platform linux/amd64 -v "${PWD}:/data" ikari-md "/data/YOUR_DISK.adf" --arcade /data/ikari.zip --sega "/data/Altered Beast (USA, Europe).zip" --out /data/ikari.md
+docker run --rm --platform linux/amd64 -v "${PWD}:/data" ikari-md --mdplus
 ```
 
-With arcade music, add `--mdplus`:
-
-``` sh
-docker run --rm --platform linux/amd64 -v "${PWD}:/data" ikari-md "/data/YOUR_DISK.adf" --arcade /data/ikari.zip --sega "/data/Altered Beast (USA, Europe).zip" --out /data/ikari.md --mdplus
-```
+`--mdplus` also records the arcade music for MD+. Leave it out if you don't have `ikari.zip` or don't want the arcade music.
 
 The image is the Intel / AMD (amd64) one on every computer; on Apple Silicon and other ARM computers Docker runs it through emulation, with the same result. The base image is pinned by digest, and the Ubuntu packages come from the Ubuntu 24.04 archive, which only gets bug and security fixes. Each image records the exact package versions it got. If you're interested, you can read them like this:
 
@@ -83,6 +85,10 @@ The `.dockerignore` keeps your disk images, ROMs and zip files out of the image.
 Then [check the result](#check-the-result).
 
 ### macOS
+
+#### Step 1: Install the tools yourself (optional)
+
+You can skip this step: the script checks for you, and asks before installing anything.
 
 **What it needs:** Python 3.9 or newer, a Java JDK (version 8 or newer), and for MD+, MAME (tested with 0.261 and 0.289). If one is missing and you have [Homebrew](https://brew.sh), the script shows the command and asks before running it:
 
@@ -101,28 +107,30 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-Open Terminal, type `cd ` (with a space after it), drag the unzipped folder into the Terminal window and press Enter. Then run the following command (replace `YOUR_DISK.adf` with the correct filename):
+#### Step 2: Build the ROM
+
+Open Terminal, type `cd ` (with a space after it), drag the unzipped folder into the Terminal window and press Enter. Then run:
 
 ``` sh
-./build_mac.sh "YOUR_DISK.adf" --arcade ikari.zip --sega "Altered Beast (USA, Europe).zip"
+./build_mac.sh
 ```
 
-With arcade music, add `--mdplus`:
-
-``` sh
-./build_mac.sh "YOUR_DISK.adf" --arcade ikari.zip --sega "Altered Beast (USA, Europe).zip" --mdplus
-```
+To make the arcade music without being asked, add `--mdplus`.
 
 Then [check the result](#check-the-result).
 
 ### Windows
+
+#### Step 1: Install the tools yourself (optional)
+
+You can skip this step: the script checks for you, and asks before installing anything.
 
 **What it needs:** Python 3.9 or newer, a Java JDK (version 8 or newer), and for MD+, MAME (tested with 0.261 and 0.289). If one is missing, the script shows the `winget` command and asks before running it:
 
 ``` powershell
 winget install -e --id Python.Python.3.12
 winget install -e --id EclipseAdoptium.Temurin.21.JDK
-winget install -e --id MAMEdev.MAME
+winget install -e --id MAMEdev.MAME --location "$PWD\mame"
 ```
 
 Download pages: [python.org](https://www.python.org/downloads/) · [adoptium.net](https://adoptium.net/) · [mamedev.org](https://www.mamedev.org/)
@@ -134,25 +142,25 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Open PowerShell in the unzipped folder (in File Explorer, click the address bar, type `powershell` and press Enter), then run the following command (replace `YOUR_DISK.adf` with the correct filename):
+#### Step 2: Build the ROM
+
+Open PowerShell in the unzipped folder (in File Explorer, click the address bar, type `powershell` and press Enter), then run:
 
 ``` powershell
-powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" -Arcade ikari.zip -Sega "Altered Beast (USA, Europe).zip"
+powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
 ```
 
-With arcade music, add `-MdPlus`. MAME installed with `winget` goes in `C:\MAME`, where the script finds it. If you unpacked MAME somewhere else, also add `-Mame "C:\path\to\mame.exe"`:
-
-``` powershell
-powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" -Arcade ikari.zip -Sega "Altered Beast (USA, Europe).zip" -MdPlus -Mame "C:\path\to\mame.exe"
-```
-
-If MAME is in `C:\MAME`, on the PATH, or in a folder named `mame` inside the unzipped folder, you can leave out `-Mame`.
+To make the arcade music without being asked, add `-MdPlus`. The script installs MAME into a `mame` folder inside the build folder (deleting the build folder removes it too). It also finds MAME on the PATH or in `C:\MAME`. If your MAME is somewhere else, add `-Mame "C:\path\to\mame.exe"`.
 
 `-ExecutionPolicy Bypass` allows this script to run under the default Windows execution policy.
 
 Then [check the result](#check-the-result).
 
 ### Ubuntu
+
+#### Step 1: Install the tools yourself (optional)
+
+You can skip this step: the script checks for you, and asks before installing anything.
 
 **What it needs:** Python 3.9 or newer with numpy, SciPy and Pillow, a Java JDK, and for MD+, MAME (tested with 0.261 and 0.289). If something is missing, the script shows the command and asks before running it:
 
@@ -161,38 +169,37 @@ sudo apt-get install --no-install-recommends python3 python3-numpy python3-scipy
 sudo apt-get install --no-install-recommends mame
 ```
 
-In your file manager, right-click inside the unzipped folder and choose "Open in Terminal" (or use `cd` to go to it). Then run the following command (replace `YOUR_DISK.adf` with the correct filename):
+#### Step 2: Build the ROM
+
+In your file manager, right-click inside the unzipped folder and choose "Open in Terminal" (or use `cd` to go to it). Then run:
 
 ``` sh
-bash build_linux.sh "YOUR_DISK.adf" --arcade ikari.zip --sega "Altered Beast (USA, Europe).zip"
+bash build_linux.sh
 ```
 
-With arcade music, add `--mdplus`:
-
-``` sh
-bash build_linux.sh "YOUR_DISK.adf" --arcade ikari.zip --sega "Altered Beast (USA, Europe).zip" --mdplus
-```
+To make the arcade music without being asked, add `--mdplus`.
 
 Then [check the result](#check-the-result).
 
 ### Check the result
 
-Every build prints the ROM's size (**786,432 bytes**) and its MD5. The ROM is named `ikari.md`. The `ikari_work` folder left by the build contains data extracted from your disk image; do not share it. The ROM should be the same on macOS, Windows and Linux, and in Docker. Its MD5 should be:
+Every build prints the ROM's size (**786,432 bytes**) and its MD5. The ROM is named `ikari.md`. The `ikari_work` folder left by the build contains data extracted from your disk image; do not share it. The ROM should be the same on macOS, Windows and Linux, and in Docker. With all three files (disk image, `ikari.zip` and Sega ROM), its MD5 should be:
 ```
 188a5d4d9685eefcbfa0b3a28d87df96
 ```
 
-That MD5 is for a build with all three files: the disk image, `ikari.zip` and a Sega ROM. Without `ikari.zip` the text uses the Amiga font, and without a Sega ROM the logo screen is black, so the MD5 is different. The game is otherwise the same:
+With fewer files, the MD5 is different: without `ikari.zip` the text uses the Amiga font, and without a Sega ROM the logo screen is black. The game is otherwise the same.
 
 | Built with | MD5 |
 |---|---|
-| Disk image only | 32e96a7728d51e11b11fb478bd72066a |
+| Disk image, `ikari.zip` and Sega ROM | 188a5d4d9685eefcbfa0b3a28d87df96 |
 | Disk image and `ikari.zip` | 48149e897b0276a295f5a19f768877ee |
 | Disk image and Sega ROM | 62862b9bf5b6390c06c874ca369d3721 |
+| Disk image only | 32e96a7728d51e11b11fb478bd72066a |
 
-The three supported Sega ROMs give the same result, and `--mdplus` does not change the ROM.
+The three supported Sega ROMs give the same result, and making the arcade music does not change the ROM.
 
-With `--mdplus`, the five music files should be 12,719,660, 736,220, 2,838,908, 5,571,932 and 6,973,724 bytes. Their checksums can differ slightly between machines, so compare the sizes. The build lists the files and their sizes when it finishes.
+If you made the arcade music (MD+), the five music files should be 12,719,660, 736,220, 2,838,908, 5,571,932 and 6,973,724 bytes. Their checksums can differ slightly between machines, so compare the sizes. The build lists the files and their sizes when it finishes.
 
 ## Detailed feature list
 

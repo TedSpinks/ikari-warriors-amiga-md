@@ -1,16 +1,16 @@
 #!/bin/bash
 # Build Ikari Warriors for the Mega Drive on Ubuntu/Debian (also works inside Windows WSL).
-#   bash build_linux.sh YOUR_DISK.adf [--arcade ikari.zip] [--sega ROM_OR_ZIP] [--out ikari.md] [--mdplus] [--mame PATH]
+#   bash build_linux.sh [YOUR_DISK.adf] [--arcade ikari.zip] [--sega ROM_OR_ZIP] [--out ikari.md] [--mdplus] [--mame PATH]
+# Files you do not name are looked for in this folder and recognised by checksum.
 # Uses the Python 3 (with numpy, scipy and pillow), Java JDK and MAME (only for --mdplus) already installed. If something is
 # missing, it lists the Ubuntu packages and asks before installing them with sudo apt. Nothing is installed without your yes.
 # Inside WSL, when this folder is on a Windows drive (/mnt/c/...), the build runs in a copy in
 # ~/ikari-build (much faster) and the results are copied back into this folder.
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
-if [ $# -lt 1 ]; then sed -n '2,3p' "$0"; exit 1; fi
 
 mdplus=0; out=ikari.md; mame=""; prev=""
-for a in "$@"; do
+for a in ${1+"$@"}; do
   if [ "$a" = "--mdplus" ]; then mdplus=1; fi
   if [ "$prev" = "--out" ]; then out="$a"; fi
   if [ "$prev" = "--mame" ]; then mame="$a"; fi
@@ -53,20 +53,20 @@ cd "$WORK"
 extra=""
 if [ "$mdplus" = 1 ] && [ -z "$mame" ]; then extra="--mame $(command -v mame)"; fi
 # shellcheck disable=SC2086
-IKARI_WRAPPED=1 python3 byo/build_ikari.py "$@" $extra
+IKARI_WRAPPED=1 python3 byo/build_ikari.py ${1+"$@"} $extra
 
 if [ "$WORK" != "$SRC" ]; then
   d="$(dirname "$out")"
   cp -f "$WORK/$out" "$SRC/$out"
-  if [ "$mdplus" = 1 ]; then cp -f "$WORK/$d"/ikari_mdplus_0*.wav "$WORK/${out%.md}.cue" "$SRC/$d/"; fi
+  if [ -f "$WORK/${out%.md}.cue" ]; then cp -f "$WORK/$d"/ikari_mdplus_0*.wav "$WORK/${out%.md}.cue" "$SRC/$d/"; fi
   echo "results copied to $SRC"
 fi
 echo "---"
 cd "$SRC"
 d="$(dirname "$out")"
-if [ "$mdplus" = 1 ]; then
-  ls -l "$d/$(basename "$out")" "$d/$(basename "${out%.md}").cue" "$d"/ikari_mdplus_0*.wav
+cue="$d/$(basename "${out%.md}").cue"
+if [ -f "$cue" ]; then   # the arcade music was made (with --mdplus, or by answering yes to the question)
+  ls -l "$d/$(basename "$out")" "$cue" "$d"/ikari_mdplus_0*.wav
 else
   ls -l "$d/$(basename "$out")"
 fi
-if [ "$mdplus" = 1 ]; then echo "Keep the ROM, the .cue file and the five .wav files together in the same folder."; fi
