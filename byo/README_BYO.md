@@ -9,13 +9,41 @@ This project does not contain any data from the Amiga game, the arcade game, or 
 | input | required? | what it gives | check |
 |---|---|---|---|
 | Amiga disk image **Ikari Warriors (1988)(Elite)[cr Flashtro][f 680x0 Flashtro][t +12 Flashtro]**, `.adf`, 901,120 bytes | **yes** | everything: graphics, level map, spawn list, sound samples and music, pictures, ending text | SHA-1 `13bc8fe4c35ed69cb55c651da21989ee593d4209` |
-| Arcade ROM set `ikari.zip`, member `p7.3b` | optional | the arcade text font for menus and screens | member SHA-1 `6c07323cc243df4c5c30bc0daedbff3887309f65` (CRC `a7eb4917`). Without it the text font comes from the Amiga font (thinner letters). |
-| A Genesis ROM with the Sega logo artwork | optional | the Sega boot-logo animation | `byo/extract_sega_logo.py ROM OUTDIR` (a ROM or a zip). Supported: Altered Beast (USA, Europe), MD5 `2ed5293e46abe1e74edeb96da0e7a618`; Forgotten Worlds (World) v1.1, MD5 `c4b93e3420db39c312c2b4ba2b2a493f`; Rambo III (World) v1.1, MD5 `d0140fde92f051cde0b986b854f28e99` (use `md5sum` to check your file). All three give a byte-for-byte identical logo (tile-data SHA-1 `b00e0fb5f8411c7eadffcf2d111f0baa8ecaa272`). Only exact matches are accepted: the tool checks the tile data against that SHA-1, so any other ROM is reported and nothing is written. Without any ROM the logo screen is half a second of black. |
+| Arcade ROM set `ikari.zip` (MAME's `ikari` set) | optional | the arcade text font for menus and screens, and the arcade music for `--mdplus` | the files inside are checked: see [Arcade ROM set](#arcade-rom-set-ikarizip) below. Without it the text font comes from the Amiga font (thinner letters). |
+| A Genesis ROM with the Sega logo artwork | optional | the Sega boot-logo animation | `byo/extract_sega_logo.py ROM OUTDIR` (a ROM or a zip). Supported: Altered Beast (USA, Europe), MD5 `2ed5293e46abe1e74edeb96da0e7a618`; Forgotten Worlds (World) v1.1, MD5 `c4b93e3420db39c312c2b4ba2b2a493f`; Rambo III (World) v1.1, MD5 `d0140fde92f051cde0b986b854f28e99` (use `md5sum` to check your file). All three give a byte-for-byte identical logo (tile-data SHA-1 `b00e0fb5f8411c7eadffcf2d111f0baa8ecaa272`). Only exact matches are accepted: the tool checks the tile data against that SHA-1, so any other ROM is reported and nothing is written. Without any ROM the logo screen is black for about two seconds. |
 | MD+ audio tracks (arcade music) | optional, separate | arcade music through an MD+ cartridge / compatible emulator | `--mdplus` (needs `--arcade ikari.zip` and MAME: `--mame PATH` or `mame` on the PATH; the Docker image has it): MAME plays the five songs from your ROM set and the builder writes `ikari_mdplus_01..05.wav` and a `.cue` named after the ROM |
 
 
+### Arcade ROM set (ikari.zip)
+The zip itself has no single checksum: it depends on how it was packed (split, merged or non-merged set, MAME version), so the build checks the files inside instead.
+Without `--mdplus` only the text-font ROM `p7.3b` is read. `--mdplus` needs all of the files below, because MAME runs the arcade game to record the music; the build checks them before it starts.
+File names vary between sets (older sets use `1.rom` to `20.rom`), so the files are matched by checksum, not by name. These are the checksums MAME itself uses for the `ikari` set.
+
+| File (current MAME name) | CRC32 | SHA-1 |
+|---|---|---|
+| `1.4p` | `52a8b2dd` | `a896387d68ed9a55c313bdb81acdf8d68b7a1264` |
+| `2.8p` | `45364d55` | `323b998f782a4681ceb18016c5fb0fa1d6361aac` |
+| `3.7k` | `56a26699` | `e9ccb27f1e711e4648fdfe3c7ff956038d3e101c` |
+| `a6002-1.1k` | `b9bf2c2c` | `8eb62152dcb04f463baf6ec2a66148eb947403ef` |
+| `a6002-2.2l` | `0703a770` | `62861ef4987003d4965ef5018ccdf7157981d939` |
+| `a6002-3.1l` | `0a11cdde` | `faae17398341317e7afbd06b903b8e9e65967bf1` |
+| `p7.3b` | `a7eb4917` | `6c07323cc243df4c5c30bc0daedbff3887309f65` |
+| `p8.3d` | `9827c14a` | `b54dcee95c6f6e46c187a117b4e7aaf1c0ece6c6` |
+| `p9.3f` | `545c790c` | `7738738f4a1343b04efd029ecaefac74010451f0` |
+| `p10.3h` | `ec9ba07e` | `6b492b2cd7b8cca948ce39c3450f1cc153f41d90` |
+| `p11.4m` | `5c75ea8f` | `4e8ee56a2dbeb9ac2dd74bc584dba29433d91ae0` |
+| `p12.4p` | `95138498` | `8ac3d2cd793312434b9ffb8c47c30473f713e0e8` |
+| `p13.4r` | `315383d7` | `1c1c5931e3447c4dcbd54fc8ae383b03cb5fbf5b` |
+| `p14.2m` | `3293fde4` | `3e2f0fa00c22f1c0c1427d8d3de57dd9ec7682a9` |
+| `p15.2p` | `65a61c99` | `767694c919180de208b6211b593db68fc5a66ff1` |
+| `p16.2r` | `e9b03e07` | `124e5328a965ea2af28c4d74934a82394a2ffd72` |
+| `p17.4d` | `e0dba976` | `5a8f14f7a199b5fb1862debda0bceee42cddac59` |
+| `p18.2d` | `24947d5f` | `ffd18074ced8171c9da56c839e8289afc29af2c9` |
+| `p19.4b` | `9ee59e91` | `fe51d13ab73cb596a233669e304b2be66f9becae` |
+| `p20.2b` | `5da7ec1a` | `4b212c1dfe4c18eced90ee3a783e7edf8d23c906` |
+
 ## Tools and prerequisites
-**To build the ROM:** Python 3 with numpy, scipy and Pillow; Java (a JDK, to compile the three Amiga tunes with the SGDK/MIT `xgm2tool.jar` and `LoopFix.java`; the jar ships in `THIRD_PARTY/`, nothing is downloaded). All are free. **No compiler or assembler is needed:** the game code is already built and ships in `engine/` of the release download (our own code, MIT, no game data; a clone of the repository does not have it, see "Building the engine yourself"); the build turns your files into the data block and injects it.
+**To build the ROM:** Python 3.9 or newer with numpy, scipy and Pillow; Java (a JDK, to compile the three Amiga tunes with the SGDK/MIT `xgm2tool.jar` and `LoopFix.java`; the jar ships in `THIRD_PARTY/`, nothing is downloaded). All are free. **No compiler or assembler is needed:** the game code is already built and ships in `engine/` of the release download (our own code, MIT, no game data; a clone of the repository does not have it, see "Building the engine yourself"); the build turns your files into the data block and injects it.
 **Only for `--mdplus`:** MAME (renders the arcade music from your own `ikari.zip`).
 **Only for building the engine yourself** (developers): clang with the m68k target, `llvm-objdump` and GNU as for the 68000 (`binutils-m68k-linux-gnu`). `Dockerfile.engine` has them (pinned).
 
@@ -25,25 +53,25 @@ python3 byo/build_ikari.py FLASHTRO.adf [--arcade ikari.zip] [--sega ROM_OR_ZIP]
 ```
 It checks the disk's SHA-1, copies the sources it needs into a scratch folder (`ikari_work`, deleted and recreated each run), extracts the data from your disk, adds the optional arcade font and Sega logo, compiles the tunes, writes the data block (`byo/mkblock.py`) and injects it into the prebuilt engine (`engine/ikari_engine.bin`; `byo/inject.py` also fixes the header checksum). The shipped `THIRD_PARTY/xgm2tool.jar` is checked against a SHA-256; `--xgm2tool` or `XGM2TOOL` use another copy. Missing tools are listed before anything is built. The scratch folder holds data from your disk: do not publish it.
 
-**The result is the same on every system.** Because the game code is not compiled on your machine, the compiler version no longer matters. The MD5 to expect (Flashtro disk, the arcade `ikari.zip` and the Altered Beast (USA, Europe) logo) is in the table in `README.md`. Without the arcade ROM or a Sega ROM the bytes differ (other text font, black logo screen; the black screen lasts about two seconds).
+**The result is the same on every system.** Because the game code is not compiled on your machine, the compiler version no longer matters. The MD5s to expect are under "Check the result" in `README.md`: one for a build with all the optional inputs (Flashtro disk, the arcade `ikari.zip` and a Sega ROM), and a table for the other three versions (disk only, disk and `ikari.zip`, disk and Sega ROM).
 
 `--rebuild-engine` compiles the game code as part of the build instead of using the engine in `engine/` (the developer tools below and a Linux-like system with `bash`; use Docker on Windows). To build just the engine, see "Building the engine yourself".
 
 ### The easiest way: one script
-Put your files (the disk image, and optionally `ikari.zip` and the Sega ROM zip) in the release folder, then run the script from that folder. Each script installs what it needs, builds, and lists the results. Python packages come from `requirements.txt` (version ranges). They accept the same options as `build_ikari.py` (`--arcade`, `--sega`, `--out`, `--mdplus`).
+Put your files (the disk image, and optionally `ikari.zip` and the Sega ROM zip) in the release folder, then run the script from that folder. Each script uses the Python 3, Java JDK and MAME already installed; if one is missing it says where to get it and asks before installing it (nothing is installed without your yes). numpy, scipy and pillow come from your Python if it has them, otherwise from PyPI into `.venv` in the release folder (`requirements.txt`, version ranges). Then it builds and lists the results. They accept the same options as `build_ikari.py` (`--arcade`, `--sega`, `--out`, `--mdplus`).
 
-**macOS** (needs [Homebrew](https://brew.sh); the script installs python and openjdk, and mame with `--mdplus`):
+**macOS** (missing tools can be installed with [Homebrew](https://brew.sh): python, openjdk, and mame with `--mdplus`):
 ```
 ./build_mac.sh "YOUR_DISK.adf" --arcade ikari.zip --sega "Altered Beast (USA, Europe).zip" --mdplus
 ```
 
-**Ubuntu / Debian:** `bash build_linux.sh "YOUR_DISK.adf" --arcade ikari.zip --mdplus` (installs the packages with `sudo apt`).
+**Ubuntu / Debian:** `bash build_linux.sh "YOUR_DISK.adf" --arcade ikari.zip --mdplus` (missing packages can be installed with `sudo apt`).
 
 **Windows 10 / 11** (native: no WSL, no Docker, no compiler; works with the Windows PowerShell 5.1 that comes with Windows 10, and with PowerShell 7). Put your files in the unzipped release folder, open PowerShell there (in File Explorer: click the address bar, type `powershell`, press Enter) and run:
 ```
 powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" -Arcade "ikari.zip" -Sega "Altered Beast (USA, Europe).zip"
 ```
-Options: `-Out NAME.md`, `-MdPlus`, `-Mame "C:\path\to\mame.exe"`. The script looks for Python 3 and a Java JDK; if one is missing and `winget` is available it offers to install it (Python 3.12, Eclipse Temurin 21), otherwise it tells you where to download it. It then makes a Python environment in `.venv`, installs numpy, scipy and pillow there, builds, and prints the file sizes and the ROM's MD5. `-ExecutionPolicy Bypass` only lets this one script run on a default Windows. `-MdPlus` needs MAME from mamedev.org (unzip it anywhere, pass `-Mame`).
+Options: `-Out NAME.md`, `-MdPlus`, `-Mame "C:\path\to\mame.exe"`. The script looks for Python 3.9 or newer and a Java JDK; if one is missing it shows the exact `winget` command and asks before running it (Python 3.12, Eclipse Temurin 21), otherwise it tells you where to download it. It then builds and prints the file sizes and the ROM's MD5. `-ExecutionPolicy Bypass` only lets this one script run on a default Windows. `-MdPlus` needs MAME from mamedev.org (unzip it anywhere, pass `-Mame`).
 
 ### By hand, on Ubuntu
 ```
@@ -95,7 +123,7 @@ The engine is compiled against `engine/iface/` (constants, counts and pointer ta
 The full procedure, with the checks and the things that have gone wrong before, is in `byo/README_RELEASING.md`. In short:
 
 1. Change the code on a branch and open a pull request. The Build workflow builds the engine and attaches it to the run (Artifacts).
-2. Download it into `engine/`, build the finished ROM with all the optional inputs, and put the ROM's MD5 in the table in `README.md`. Record the engine it was made with: `sha256sum engine/ikari_engine.bin > engine/engine.sha256`. Push both to the branch. The workflow's "Is the release ready?" step then stops warning.
+2. Download it into `engine/`, build the finished ROM with all the optional inputs and the three other versions, and put their MD5s under "Check the result" in `README.md`. Record the engine it was made with: `sha256sum engine/ikari_engine.bin > engine/engine.sha256`. Push both to the branch. The workflow's "Is the release ready?" step then stops warning.
 3. Set `VERSION` to the new number, and merge. The workflow builds the engine again, checks that it is the recorded one, and makes a draft release with the download ZIP (`ikari-warriors-amiga-md-VERSION.zip`, engine included).
 4. Look at the draft on the Releases page and publish it.
 

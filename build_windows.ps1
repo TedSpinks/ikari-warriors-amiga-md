@@ -3,8 +3,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" [-Arcade ikari.zip] [-Sega "Altered Beast (USA, Europe).zip"] [-Out ikari.md] [-MdPlus] [-Mame "C:\MAME\mame.exe"]
 #
-# What it does: finds Python 3 and a Java JDK (offers to install them with winget if they are missing), makes a Python
-# environment in .venv with numpy, scipy and pillow, builds the ROM, and prints the
+# What it does: finds the Python 3.9+ and Java JDK already installed; if one is missing, it shows the exact winget command and asks
+# before running it. numpy, scipy and pillow come from your Python or a private .venv in this folder (also asked first). Builds the ROM and prints the
 # file sizes and the ROM's MD5. Run it again any time; finished setup steps are skipped.
 # -ExecutionPolicy Bypass only lets this one script run on a default Windows; it changes nothing permanently.
 param(
@@ -40,9 +40,9 @@ function Refresh-Path {
 }
 
 function Test-Python([string]$exe, [string[]]$extra) {
-    # Returns the real interpreter path if this program is a working Python 3, else $null.
+    # Returns the real interpreter path if this program is a working Python 3.9 or newer, else $null.
     try {
-        $r = & $exe @extra -c "import sys; print(sys.executable if sys.version_info[0] == 3 else '')" 2>$null
+        $r = & $exe @extra -c "import sys; print(sys.executable if sys.version_info >= (3, 9) else '')" 2>$null
     } catch { return $null }
     if ($LASTEXITCODE -eq 0 -and $r) {
         $p = ([string]($r | Select-Object -First 1)).Trim()
@@ -90,14 +90,24 @@ function Find-Javac {
     return $null
 }
 
-function Offer-Install([string]$name, [string]$wingetId) {
-    $w = Get-Command winget -ErrorAction SilentlyContinue
-    if (-not $w) { return $false }
-    $a = Read-Host ($name + ' is missing. Install it now with winget (id ' + $wingetId + ')? [y/n]')
-    if ($a -notmatch '^[yY]') { return $false }
-    & winget install -e --id $wingetId --accept-package-agreements --accept-source-agreements
-    Refresh-Path
-    return $true
+function Ask-Run([string]$what, [string]$cmd, [string]$url) {
+    # Shows what is missing, the exact command that would install it and the official download page, then asks.
+    # Nothing runs unless the answer is y; on no, the user can run the command (or use the link) and start this script again.
+    Write-Host ''
+    Write-Host ($what + ' is missing.')
+    if ($url) { Write-Host ('  Download page: ' + $url) }
+    if ($cmd) {
+        Write-Host ('  Command:       ' + $cmd)
+        $a = Read-Host 'Run this command now? [y/N]'
+        if ($a -match '^[yY]') { return $true }
+        Fail 'Nothing was installed. Run the command above yourself, or install from the download page, then run this script again.'
+    }
+    Fail 'Install it from the download page, then run this script again.'
+}
+
+function Winget-Cmd([string]$id) {
+    if (Get-Command winget -ErrorAction SilentlyContinue) { return 'winget install -e --id ' + $id }
+    return $null
 }
 
 # ---- the files you gave (made absolute before we change folder)
@@ -112,32 +122,49 @@ Set-Location -LiteralPath $here
 # ---- Python
 $py = Find-Python
 if (-not $py) {
-    if (Offer-Install 'Python 3' 'Python.Python.3.12') { $py = Find-Python }
+    if (Ask-Run 'Python 3.9 or newer' (Winget-Cmd 'Python.Python.3.12') 'https://www.python.org/downloads/') {
+        & winget install -e --id Python.Python.3.12
+        Refresh-Path; $py = Find-Python
+    }
 }
-if (-not $py) { Fail 'Python 3 was not found. Install it from https://www.python.org/downloads/ (tick "Add python.exe to PATH"), open a new PowerShell window and run this again.' }
+if (-not $py) { Fail 'Python 3.9 or newer was still not found. Open a new PowerShell window and run this script again.' }
 Write-Host ('Python: ' + $py)
 
 # ---- Java (a JDK: javac is needed to compile the tune tool wrapper)
 $javac = Find-Javac
 if (-not $javac) {
-    if (Offer-Install 'A Java JDK' 'EclipseAdoptium.Temurin.21.JDK') { $javac = Find-Javac }
+    if (Ask-Run 'A Java JDK (version 8 or newer)' (Winget-Cmd 'EclipseAdoptium.Temurin.21.JDK') 'https://adoptium.net/') {
+        & winget install -e --id EclipseAdoptium.Temurin.21.JDK
+        Refresh-Path; $javac = Find-Javac
+    }
 }
-if (-not $javac) { Fail 'A Java JDK (javac) was not found. Install one (for example Eclipse Temurin 21 from https://adoptium.net/), open a new PowerShell window and run this again.' }
+if (-not $javac) { Fail 'A Java JDK (javac) was still not found. Open a new PowerShell window and run this script again.' }
 $env:Path = (Split-Path -Parent $javac) + ';' + $env:Path
 Write-Host ('Java:   ' + $javac)
 
-# ---- Python environment
-$venvPy = Join-Path $here '.venv\Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $venvPy)) {
-    Write-Host 'making the Python environment (.venv) ...'
-    & $py -m venv (Join-Path $here '.venv')
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $venvPy)) { Fail 'could not make the Python environment (python -m venv failed).' }
-}
-& $venvPy -c "import numpy, scipy, PIL" 2>$null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host 'installing numpy, scipy and pillow (a few minutes the first time) ...'
-    & $venvPy -m pip install --disable-pip-version-check -q -r (Join-Path $here 'requirements.txt')
-    if ($LASTEXITCODE -ne 0) { Fail 'pip could not install numpy, scipy and pillow (is the computer online?).' }
+# ---- Python packages: your Python's own numpy, scipy and pillow if it has them, otherwise a private environment in .venv
+& $py -c "import numpy, scipy, PIL" 2>$null
+if ($LASTEXITCODE -eq 0) {
+    $venvPy = $py
+} else {
+    $venvPy = Join-Path $here '.venv\Scripts\python.exe'
+    $ok = $false
+    if (Test-Path -LiteralPath $venvPy) { & $venvPy -c "import numpy, scipy, PIL" 2>$null; $ok = ($LASTEXITCODE -eq 0) }
+    if (-not $ok) {
+        Write-Host ''
+        Write-Host 'numpy, scipy and pillow are missing. They are installed from PyPI into a .venv folder inside this folder, not into your system'
+        Write-Host '(delete .venv to remove them). Commands, run in this folder:'
+        Write-Host ('  & "' + $py + '" -m venv .venv')
+        Write-Host '  .\.venv\Scripts\python.exe -m pip install -r requirements.txt'
+        $a = Read-Host 'Run these commands now? [y/N]'
+        if ($a -notmatch '^[yY]') { Fail 'Nothing was installed. Run the commands above yourself, then run this script again.' }
+        if (-not (Test-Path -LiteralPath $venvPy)) {
+            & $py -m venv (Join-Path $here '.venv')
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $venvPy)) { Fail 'could not make the Python environment (python -m venv failed).' }
+        }
+        & $venvPy -m pip install --disable-pip-version-check -r (Join-Path $here 'requirements.txt')
+        if ($LASTEXITCODE -ne 0) { Fail 'pip could not install numpy, scipy and pillow (is the computer online?).' }
+    }
 }
 
 # ---- build

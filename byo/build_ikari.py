@@ -13,6 +13,11 @@ Tools    : python3 with numpy, scipy and Pillow; a JDK (java, javac) and the SGD
            that needs clang with the m68k target, llvm-objdump and GNU as for m68k (--gas, package binutils-m68k-linux-gnu).
 Nothing is uploaded or fetched; the work folder holds the extracted data and is not meant to be published.
 """
+
+import sys
+if sys.version_info < (3, 9):
+    sys.exit('build_ikari: Python 3.9 or newer is needed (this is Python %d.%d). Get it from https://www.python.org/downloads/' % sys.version_info[:2])
+
 import argparse, hashlib, io, json, os, re, shutil, subprocess, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -95,7 +100,33 @@ def check_tools(args, rebuild):
     return gas, jar
 
 
-P7_SHA1 = '6c07323cc243df4c5c30bc0daedbff3887309f65'   # arcade text-font ROM (p7.3b; some sets name it 7.rom)
+P7_SHA1 = '6c07323cc243df4c5c30bc0daedbff3887309f65'
+
+# the arcade set MAME needs for --mdplus (MAME's ikari set): file name, CRC32, SHA-1. MAME finds the files by checksum, so the names in
+# your zip can differ (older sets use 1.rom ... 20.rom), and a merged set that also holds the clones works too.
+IKARI_SET = [
+    ('1.4p', '52a8b2dd', 'a896387d68ed9a55c313bdb81acdf8d68b7a1264'), ('2.8p', '45364d55', '323b998f782a4681ceb18016c5fb0fa1d6361aac'),
+    ('3.7k', '56a26699', 'e9ccb27f1e711e4648fdfe3c7ff956038d3e101c'), ('a6002-1.1k', 'b9bf2c2c', '8eb62152dcb04f463baf6ec2a66148eb947403ef'),
+    ('a6002-2.2l', '0703a770', '62861ef4987003d4965ef5018ccdf7157981d939'), ('a6002-3.1l', '0a11cdde', 'faae17398341317e7afbd06b903b8e9e65967bf1'),
+    ('p7.3b', 'a7eb4917', '6c07323cc243df4c5c30bc0daedbff3887309f65'), ('p8.3d', '9827c14a', 'b54dcee95c6f6e46c187a117b4e7aaf1c0ece6c6'),
+    ('p9.3f', '545c790c', '7738738f4a1343b04efd029ecaefac74010451f0'), ('p10.3h', 'ec9ba07e', '6b492b2cd7b8cca948ce39c3450f1cc153f41d90'),
+    ('p11.4m', '5c75ea8f', '4e8ee56a2dbeb9ac2dd74bc584dba29433d91ae0'), ('p12.4p', '95138498', '8ac3d2cd793312434b9ffb8c47c30473f713e0e8'),
+    ('p13.4r', '315383d7', '1c1c5931e3447c4dcbd54fc8ae383b03cb5fbf5b'), ('p14.2m', '3293fde4', '3e2f0fa00c22f1c0c1427d8d3de57dd9ec7682a9'),
+    ('p15.2p', '65a61c99', '767694c919180de208b6211b593db68fc5a66ff1'), ('p16.2r', 'e9b03e07', '124e5328a965ea2af28c4d74934a82394a2ffd72'),
+    ('p17.4d', 'e0dba976', '5a8f14f7a199b5fb1862debda0bceee42cddac59'), ('p18.2d', '24947d5f', 'ffd18074ced8171c9da56c839e8289afc29af2c9'),
+    ('p19.4b', '9ee59e91', 'fe51d13ab73cb596a233669e304b2be66f9becae'), ('p20.2b', '5da7ec1a', '4b212c1dfe4c18eced90ee3a783e7edf8d23c906'),
+]
+
+
+def missing_set_files(path):
+    """The IKARI_SET files that are not in the zip (matched by SHA-1, whatever their names)."""
+    z = zipfile.ZipFile(path)
+    have = set()
+    for i in z.infolist():
+        if i.file_size <= 65536:
+            have.add(sha1(z.read(i)))
+    return [n for n, crc, s in IKARI_SET if s not in have]
+   # arcade text-font ROM (p7.3b; some sets name it 7.rom)
 
 
 def read_arcade_font_rom(path):
@@ -158,6 +189,15 @@ def main():
     if sha1(adf) != DISK_SHA1:
         die('this is not the expected disk image (SHA-1 %s, expected %s). It must be the Flashtro f 680x0 t 12 version.'
             % (sha1(adf), DISK_SHA1))
+    if args.mdplus:   # checked before the build starts, so a missing file does not stop it halfway
+        if not (args.arcade and zipfile.is_zipfile(args.arcade)):
+            die('--mdplus needs --arcade ikari.zip (the arcade music comes from your ROM set)')
+        miss = missing_set_files(args.arcade)
+        if miss:
+            die('--mdplus: %s does not hold all the files MAME needs for ikari. Missing (CRC32): %s. The full list is in byo/README_BYO.md.'
+                % (args.arcade, ', '.join('%s (%s)' % (n, c) for n, c, s in IKARI_SET if n in miss)))
+        if not (shutil.which(args.mame) or os.path.isfile(args.mame)):
+            die('--mdplus needs MAME: %s not found (give --mame PATH)' % args.mame)
     eng = os.path.join(ROOT, 'engine', 'ikari_engine_unlimited.bin' if args.unlimited else 'ikari_engine.bin')
     lay = os.path.join(ROOT, 'engine', 'data_layout.json')
     rebuild = args.rebuild_engine
@@ -257,8 +297,6 @@ def main():
     if not ok:
         die('ROM header missing')
     if args.mdplus:
-        if not (shutil.which(args.mame) or os.path.isfile(args.mame)): die('--mdplus needs MAME: %s not found (give --mame PATH)' % args.mame)
-        if not (args.arcade and args.arcade.lower().endswith('.zip')): die('--mdplus needs --arcade ikari.zip (the arcade sound comes from your ROM set)')
         print('7/7 MD+ tracks (MAME)')
         ren = os.path.join(W, 'mdplus_renders'); outd = os.path.dirname(out_rom)
         run([sys.executable, '-I', os.path.join(W, 'byo/render_tracks.py'), os.path.abspath(args.arcade), ren, '--mame', args.mame], quiet=False, what='MAME render')

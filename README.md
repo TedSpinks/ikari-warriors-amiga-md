@@ -28,11 +28,11 @@ For the full list, see [Detailed feature list](#detailed-feature-list).
 | File or tool | Required? | What it provides |
 |---|---|---|
 | Amiga disk image `Ikari Warriors (1988)(Elite)[cr Flashtro][f 680x0 Flashtro][t +12 Flashtro].adf`, 901,120 bytes, SHA-1 `13bc8fe4c35ed69cb55c651da21989ee593d4209` | Yes | The game graphics, level, sounds, music, pictures and text |
-| Arcade ROM set `ikari.zip` | Optional | The arcade text font (the Amiga font is used without it) and the five arcade tracks for MD+ |
+| Arcade ROM set `ikari.zip`: MAME's `ikari` set, "Ikari Warriors (US JAMMA)" | Optional | The arcade text font (the Amiga font is used without it) and the five arcade tracks for MD+. Split, merged and older sets all work. The other versions of the game (US set 1 and 2, US No Continues, Japan) do not work for MD+ on their own. The build checks the files inside by checksum; the list is in [`byo/README_BYO.md`](byo/README_BYO.md#arcade-rom-set-ikarizip) |
 | A Genesis ROM containing the Sega logo: Altered Beast (USA, Europe), Forgotten Worlds (World) v1.1 or Rambo III (World) v1.1 | Optional | The Sega logo animation at power-on. Without it, the logo screen is about two seconds of black |
 | [MAME](https://www.mamedev.org/) | Only for MD+ | Records the arcade tracks from `ikari.zip` and saves them as audio files |
 
-The build checks the Amiga disk image's SHA-1 and reports if it does not match the expected version.
+The build checks every file you give it and tells you if one is not the expected version: the Amiga disk image by its SHA-1, the files inside `ikari.zip` by their checksums (the font ROM always, and with MD+ all the files MAME needs), and the Sega logo in the Genesis ROM byte for byte. A Genesis ROM without the logo is reported and the build goes on with a black logo screen.
 
 ### Set up your build folder
 
@@ -45,9 +45,29 @@ The build checks the Amiga disk image's SHA-1 and reports if it does not match t
 Choose the section that matches your computer, or use Docker if you have it.
 
 -   [**Docker**](#docker): The easiest option if you already have Docker, because there is nothing else to install. Python, Java, MAME and the build tools are all in the image.
--   [**macOS**](#macos): Requires [Homebrew](https://brew.sh). The script installs Python and Java with Homebrew, and can install MAME if you enable MD+.
--   [**Windows**](#windows): Needs Python 3 and a Java JDK; the script can offer to install them with `winget`. MD+ also needs MAME, which you download yourself.
--   [**Ubuntu**](#ubuntu): The script installs the required Python packages and Java JDK with `sudo apt`. MAME is also installed when you enable MD+.
+-   [**macOS**](#macos): Needs Python 3.9 or newer and a Java JDK, and MAME for MD+.
+-   [**Windows**](#windows): Needs Python 3.9 or newer and a Java JDK, and MAME for MD+.
+-   [**Ubuntu**](#ubuntu): Needs Python 3.9 or newer with numpy, SciPy and Pillow, and a Java JDK, and MAME for MD+.
+
+### What the scripts need
+
+The scripts use what is already installed and skip anything they find. If something is missing, they show the exact command that would install it and ask before running it; nothing is installed without your yes. If you say no, you can run the command yourself (or install from the download page) and run the script again.
+
+| Tool | Download page | Windows | macOS | Ubuntu |
+|---|---|---|---|---|
+| Python 3.9 or newer | [python.org](https://www.python.org/downloads/) | `winget install -e --id Python.Python.3.12` | `brew install python` | `sudo apt-get install python3` |
+| A Java JDK, version 8 or newer | [adoptium.net](https://adoptium.net/) | `winget install -e --id EclipseAdoptium.Temurin.21.JDK` | `brew install openjdk` | `sudo apt-get install default-jdk-headless` |
+| MAME (only for MD+) | [mamedev.org](https://www.mamedev.org/) | download from mamedev.org | `brew install mame` | `sudo apt-get install mame` |
+| numpy, SciPy, Pillow | [PyPI](https://pypi.org/) | into `.venv` (see below) | into `.venv` (see below) | `sudo apt-get install python3-numpy python3-scipy python3-pil` |
+
+On Windows and macOS, numpy, SciPy and Pillow come from your Python if it already has them. Otherwise the script asks, then installs them from PyPI into a `.venv` folder inside the build folder, not into your system (delete `.venv` to remove them). To do it yourself, run these in the build folder (on Windows, use `.venv\Scripts\python.exe`):
+
+``` sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Docker installs nothing on your computer.
 
 ### Docker
 
@@ -113,7 +133,7 @@ powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.ad
 
 If you unpack MAME into `C:\MAME`, or into a folder named `mame` inside the unzipped folder, you can leave out `-Mame`.
 
-The script looks for Python 3 and a Java JDK. If either is missing and `winget` is available, it offers to install it (Python 3.12 and Eclipse Temurin 21); otherwise, it tells you where to download it. It then creates a private Python environment in `.venv`, builds the ROM, and prints its size and MD5.
+The script looks for Python 3.9 or newer and a Java JDK. If one is missing, it shows the exact `winget` command (see [What the scripts need](#what-the-scripts-need)) and asks before running it; without `winget`, it gives the download page. It then builds the ROM and prints its size and MD5.
 
 `-ExecutionPolicy Bypass` allows this script to run under the default Windows execution policy.
 
@@ -142,7 +162,15 @@ Every build prints the ROM's size (**786,432 bytes**) and its MD5. The ROM is na
 3ab0488044d39bd1305a01c91a78997b
 ```
 
-Without `ikari.zip` or a Sega ROM, the ROM bytes differ (different font or black logo screen) and the MD5 will be different, but the game is otherwise the same.
+That MD5 is for a build with all three files: the disk image, `ikari.zip` and a Sega ROM. Without `ikari.zip` the text uses the Amiga font, and without a Sega ROM the logo screen is black, so the MD5 is different. The game is otherwise the same:
+
+| Built with | MD5 |
+|---|---|
+| Disk image only | MD5_TBD |
+| Disk image and `ikari.zip` | MD5_TBD |
+| Disk image and Sega ROM | MD5_TBD |
+
+The three supported Sega ROMs give the same result, and `--mdplus` does not change the ROM.
 
 With `--mdplus`, the five music files should be 12,719,660, 736,220, 2,838,908, 5,571,932 and 6,973,724 bytes. Their checksums can differ slightly between machines, so compare the sizes. The build lists the files and their sizes when it finishes.
 

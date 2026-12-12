@@ -10,6 +10,12 @@
    ```
 6. Play-test the ROM.
 7. Put the MD5 the build printed in `README.md`: the line by itself under "Check the result".
+   Then build the other three versions and put their MD5s in the table under it:
+   ```
+   ./build_mac.sh YOUR_DISK.adf --out test1.md
+   ./build_mac.sh YOUR_DISK.adf --arcade ikari.zip --out test2.md
+   ./build_mac.sh YOUR_DISK.adf --sega "Altered Beast (USA, Europe).zip" --out test3.md
+   ```
 8. Record the engine:
    ```
    shasum -a 256 engine/ikari_engine.bin > engine/engine.sha256

@@ -100,6 +100,11 @@ for ty in range(26):
         w=tuple(cellw(px))
         if w not in idx: idx[w]=len(cells); cells.append(w)
         tmap.append(idx[w])
+# the picture's cell count depends on the font the copyright lines are drawn in (arcade font or the Amiga-font fallback), but the prebuilt
+# engine has the cell numbers built in: always reserve TITLE_PIC_CELLS, padding with blank cells
+TITLE_PIC_CELLS=376
+assert len(cells)<=TITLE_PIC_CELLS, 'title picture needs %d cells, more than %d' % (len(cells),TITLE_PIC_CELLS)
+cells+= [tuple([0]*8)]*(TITLE_PIC_CELLS-len(cells))
 # the bullet's tip (cells tx 2,3 of rows 12,13 since the bullet moved down a row) is drawn on plane A with the grey made transparent, so the scrolling banner lines don't drag it along
 BUL_FIRST=len(cells)
 for ty_ in (12,13):
