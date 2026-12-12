@@ -15,6 +15,7 @@
 *.cue
 # The engine is built by the workflow (or by byo/build_engine.py) and comes with the release download
 engine/ikari_engine.bin
+engine/tool-versions.txt
 # Working folders and local tools
 ikari_work/
 ikari_engine_work/

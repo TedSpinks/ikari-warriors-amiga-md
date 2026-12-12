@@ -179,16 +179,16 @@ Then [check the result](#check-the-result).
 
 Every build prints the ROM's size (**786,432 bytes**) and its MD5. The ROM is named `ikari.md`. The `ikari_work` folder left by the build contains data extracted from your disk image; do not share it. The ROM should be the same on macOS, Windows and Linux, and in Docker. Its MD5 should be:
 ```
-3ab0488044d39bd1305a01c91a78997b
+188a5d4d9685eefcbfa0b3a28d87df96
 ```
 
 That MD5 is for a build with all three files: the disk image, `ikari.zip` and a Sega ROM. Without `ikari.zip` the text uses the Amiga font, and without a Sega ROM the logo screen is black, so the MD5 is different. The game is otherwise the same:
 
 | Built with | MD5 |
 |---|---|
-| Disk image only | MD5_TBD |
-| Disk image and `ikari.zip` | MD5_TBD |
-| Disk image and Sega ROM | MD5_TBD |
+| Disk image only | 32e96a7728d51e11b11fb478bd72066a |
+| Disk image and `ikari.zip` | 48149e897b0276a295f5a19f768877ee |
+| Disk image and Sega ROM | 62862b9bf5b6390c06c874ca369d3721 |
 
 The three supported Sega ROMs give the same result, and `--mdplus` does not change the ROM.
 
