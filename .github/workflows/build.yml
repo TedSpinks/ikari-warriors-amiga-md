@@ -98,6 +98,9 @@ jobs:
           elif ! grep -Eq '^[0-9a-f]{32}$' README.md; then
             problems="${problems}README.md has no MD5 (a line with just 32 hex characters) under 'Check the result'.\n"
           fi
+          if grep -q 'MD5_TBD' README.md; then
+            problems="${problems}README.md: the MD5 table under 'Check the result' still has MD5_TBD in it.\n"
+          fi
           recorded=""
           [ -f engine/engine.sha256 ] && recorded=$(cut -d' ' -f1 engine/engine.sha256)
           if [ -z "$recorded" ]; then

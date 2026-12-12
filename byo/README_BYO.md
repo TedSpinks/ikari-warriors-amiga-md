@@ -9,15 +9,17 @@ This project does not contain any data from the Amiga game, the arcade game, or 
 | input | required? | what it gives | check |
 |---|---|---|---|
 | Amiga disk image **Ikari Warriors (1988)(Elite)[cr Flashtro][f 680x0 Flashtro][t +12 Flashtro]**, `.adf`, 901,120 bytes | **yes** | everything: graphics, level map, spawn list, sound samples and music, pictures, ending text | SHA-1 `13bc8fe4c35ed69cb55c651da21989ee593d4209` |
-| Arcade ROM set `ikari.zip` (MAME's `ikari` set) | optional | the arcade text font for menus and screens, and the arcade music for `--mdplus` | the files inside are checked: see [Arcade ROM set](#arcade-rom-set-ikarizip) below. Without it the text font comes from the Amiga font (thinner letters). |
+| Arcade ROM set `ikari.zip`: MAME's `ikari` set, "Ikari Warriors (US JAMMA)" | optional | the arcade text font for menus and screens, and the arcade music for `--mdplus` | the files inside are checked: see [Arcade ROM set](#arcade-rom-set-ikarizip) below. Without it the text font comes from the Amiga font (thinner letters). |
 | A Genesis ROM with the Sega logo artwork | optional | the Sega boot-logo animation | `byo/extract_sega_logo.py ROM OUTDIR` (a ROM or a zip). Supported: Altered Beast (USA, Europe), MD5 `2ed5293e46abe1e74edeb96da0e7a618`; Forgotten Worlds (World) v1.1, MD5 `c4b93e3420db39c312c2b4ba2b2a493f`; Rambo III (World) v1.1, MD5 `d0140fde92f051cde0b986b854f28e99` (use `md5sum` to check your file). All three give a byte-for-byte identical logo (tile-data SHA-1 `b00e0fb5f8411c7eadffcf2d111f0baa8ecaa272`). Only exact matches are accepted: the tool checks the tile data against that SHA-1, so any other ROM is reported and nothing is written. Without any ROM the logo screen is black for about two seconds. |
 | MD+ audio tracks (arcade music) | optional, separate | arcade music through an MD+ cartridge / compatible emulator | `--mdplus` (needs `--arcade ikari.zip` and MAME: `--mame PATH` or `mame` on the PATH; the Docker image has it): MAME plays the five songs from your ROM set and the builder writes `ikari_mdplus_01..05.wav` and a `.cue` named after the ROM |
 
 
 ### Arcade ROM set (ikari.zip)
+The set the build uses is MAME's `ikari`, "Ikari Warriors (US JAMMA)". MAME also has other versions of the game: US set 1 and set 2 (`ikaria`, `ikaria2`), US No Continues (`ikarinc`) and Japan (`ikarijp`). Their program and sound ROMs differ, so they do not work for `--mdplus` on their own. The US versions have the same font ROM; the Japanese one does not. A merged set holds the US JAMMA files along with the other versions, and works.
+
 The zip itself has no single checksum: it depends on how it was packed (split, merged or non-merged set, MAME version), so the build checks the files inside instead.
 Without `--mdplus` only the text-font ROM `p7.3b` is read. `--mdplus` needs all of the files below, because MAME runs the arcade game to record the music; the build checks them before it starts.
-File names vary between sets (older sets use `1.rom` to `20.rom`), so the files are matched by checksum, not by name. These are the checksums MAME itself uses for the `ikari` set.
+File names vary between sets (older sets use `1.rom` to `20.rom`), so the files are matched by checksum, not by name. These are the checksums MAME itself uses for the `ikari` (US JAMMA) set.
 
 | File (current MAME name) | CRC32 | SHA-1 |
 |---|---|---|
@@ -44,7 +46,7 @@ File names vary between sets (older sets use `1.rom` to `20.rom`), so the files 
 
 ## Tools and prerequisites
 **To build the ROM:** Python 3.9 or newer with numpy, scipy and Pillow; Java (a JDK, to compile the three Amiga tunes with the SGDK/MIT `xgm2tool.jar` and `LoopFix.java`; the jar ships in `THIRD_PARTY/`, nothing is downloaded). All are free. **No compiler or assembler is needed:** the game code is already built and ships in `engine/` of the release download (our own code, MIT, no game data; a clone of the repository does not have it, see "Building the engine yourself"); the build turns your files into the data block and injects it.
-**Only for `--mdplus`:** MAME (renders the arcade music from your own `ikari.zip`).
+**Only for `--mdplus`:** MAME, tested with 0.261 and 0.289 (renders the arcade music from your own `ikari.zip`).
 **Only for building the engine yourself** (developers): clang with the m68k target, `llvm-objdump` and GNU as for the 68000 (`binutils-m68k-linux-gnu`). `Dockerfile.engine` has them (pinned).
 
 ## Build it: one command

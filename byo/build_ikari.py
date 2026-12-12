@@ -102,7 +102,7 @@ def check_tools(args, rebuild):
 
 P7_SHA1 = '6c07323cc243df4c5c30bc0daedbff3887309f65'
 
-# the arcade set MAME needs for --mdplus (MAME's ikari set): file name, CRC32, SHA-1. MAME finds the files by checksum, so the names in
+# the arcade set MAME needs for --mdplus (MAME's ikari set, "Ikari Warriors (US JAMMA)"; the other versions' program ROMs differ): file name, CRC32, SHA-1. MAME finds the files by checksum, so the names in
 # your zip can differ (older sets use 1.rom ... 20.rom), and a merged set that also holds the clones works too.
 IKARI_SET = [
     ('1.4p', '52a8b2dd', 'a896387d68ed9a55c313bdb81acdf8d68b7a1264'), ('2.8p', '45364d55', '323b998f782a4681ceb18016c5fb0fa1d6361aac'),
@@ -194,10 +194,19 @@ def main():
             die('--mdplus needs --arcade ikari.zip (the arcade music comes from your ROM set)')
         miss = missing_set_files(args.arcade)
         if miss:
-            die('--mdplus: %s does not hold all the files MAME needs for ikari. Missing (CRC32): %s. The full list is in byo/README_BYO.md.'
+            die('--mdplus: %s does not hold all the files of MAME\'s ikari set, "Ikari Warriors (US JAMMA)", which MAME runs to record the music. Missing (CRC32): %s. The full list is in byo/README_BYO.md.'
                 % (args.arcade, ', '.join('%s (%s)' % (n, c) for n, c, s in IKARI_SET if n in miss)))
         if not (shutil.which(args.mame) or os.path.isfile(args.mame)):
-            die('--mdplus needs MAME: %s not found (give --mame PATH)' % args.mame)
+            die('--mdplus needs MAME (tested with 0.261 and 0.289): %s not found (give --mame PATH)' % args.mame)
+        try:
+            v = subprocess.run([args.mame, '-version'], capture_output=True, text=True, timeout=60).stdout.strip()
+        except Exception:
+            v = ''
+        m = re.match(r'0\.(\d+)', v)
+        if not m:
+            print('    note: could not read the MAME version (%s); the music was tested with MAME 0.261 and 0.289' % (v or 'no answer'))
+        elif int(m.group(1)) < 261:
+            print('    note: this is MAME 0.%s; the music was tested with MAME 0.261 and 0.289, so an older one may not work' % m.group(1))
     eng = os.path.join(ROOT, 'engine', 'ikari_engine_unlimited.bin' if args.unlimited else 'ikari_engine.bin')
     lay = os.path.join(ROOT, 'engine', 'data_layout.json')
     rebuild = args.rebuild_engine
@@ -222,7 +231,7 @@ def main():
     if args.arcade:
         data = read_arcade_font_rom(args.arcade)
         if data is None:
-            die('the arcade text-font ROM (16 KB, SHA-1 %s) was not found in %s' % (P7_SHA1, args.arcade))
+            die('the arcade text-font ROM p7.3b (16 KB, SHA-1 %s) was not found in %s. It is in the US versions of the set, such as MAME\'s ikari, "Ikari Warriors (US JAMMA)"; the Japanese version has a different font.' % (P7_SHA1, args.arcade))
         p = os.path.join(W, 'p7.3b'); open(p, 'wb').write(data)
         run([sys.executable, os.path.join(W, 'byo/extract_arcade.py'), p, EX], what='arcade font')
         print('    arcade font: from your arcade ROM')

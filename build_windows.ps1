@@ -185,7 +185,13 @@ if ($MdPlus) {
             }
         }
     }
-    if (-not $mameExe) { Fail '-MdPlus needs MAME. Download it from https://www.mamedev.org/ (the Windows package unpacks itself to a folder), then run this again with -Mame "C:\path\to\mame.exe".' }
+    if (-not $mameExe) {
+        if (Ask-Run 'MAME (for -MdPlus; tested with 0.261 and 0.289)' (Winget-Cmd 'MAMEdev.MAME') 'https://www.mamedev.org/') {
+            & winget install -e --id MAMEdev.MAME
+            if (Test-Path -LiteralPath 'C:\MAME\mame.exe') { $mameExe = 'C:\MAME\mame.exe' }   # where the winget package puts it (not on the PATH)
+        }
+    }
+    if (-not $mameExe) { Fail 'MAME was still not found. If you unpacked it somewhere else, run this again with -Mame "C:\path\to\mame.exe".' }
     $buildArgs += @('--mdplus', '--mame', $mameExe)
 }
 Write-Host ''

@@ -57,7 +57,7 @@ The scripts use what is already installed and skip anything they find. If someth
 |---|---|---|---|---|
 | Python 3.9 or newer | [python.org](https://www.python.org/downloads/) | `winget install -e --id Python.Python.3.12` | `brew install python` | `sudo apt-get install python3` |
 | A Java JDK, version 8 or newer | [adoptium.net](https://adoptium.net/) | `winget install -e --id EclipseAdoptium.Temurin.21.JDK` | `brew install openjdk` | `sudo apt-get install default-jdk-headless` |
-| MAME (only for MD+) | [mamedev.org](https://www.mamedev.org/) | download from mamedev.org | `brew install mame` | `sudo apt-get install mame` |
+| MAME, tested with 0.261 and 0.289 (only for MD+) | [mamedev.org](https://www.mamedev.org/) | `winget install -e --id MAMEdev.MAME` | `brew install mame` | `sudo apt-get install mame` |
 | numpy, SciPy, Pillow | [PyPI](https://pypi.org/) | into `.venv` (see below) | into `.venv` (see below) | `sudo apt-get install python3-numpy python3-scipy python3-pil` |
 
 On Windows and macOS, numpy, SciPy and Pillow come from your Python if it already has them. Otherwise the script asks, then installs them from PyPI into a `.venv` folder inside the build folder, not into your system (delete `.venv` to remove them). To do it yourself, run these in the build folder (on Windows, use `.venv\Scripts\python.exe`):
@@ -125,13 +125,13 @@ Open PowerShell in the unzipped folder (in File Explorer, click the address bar,
 powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" -Arcade ikari.zip -Sega "Altered Beast (USA, Europe).zip"
 ```
 
-For arcade music you also need MAME, which the script does not install. Download it from [mamedev.org](https://www.mamedev.org/) (the Windows package unpacks itself into a folder), then add `-MdPlus -Mame "C:\path\to\mame.exe"`:
+For arcade music, add `-MdPlus`. This also needs MAME (tested with 0.261 and 0.289); if the script does not find it, it offers to install it with winget, which puts it in `C:\MAME`. If you unpacked MAME from [mamedev.org](https://www.mamedev.org/) somewhere else, add `-Mame "C:\path\to\mame.exe"`:
 
 ``` powershell
 powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -Disk "YOUR_DISK.adf" -Arcade ikari.zip -Sega "Altered Beast (USA, Europe).zip" -MdPlus -Mame "C:\path\to\mame.exe"
 ```
 
-If you unpack MAME into `C:\MAME`, or into a folder named `mame` inside the unzipped folder, you can leave out `-Mame`.
+If MAME is in `C:\MAME`, on the PATH, or in a folder named `mame` inside the unzipped folder, you can leave out `-Mame`.
 
 The script looks for Python 3.9 or newer and a Java JDK. If one is missing, it shows the exact `winget` command (see [What the scripts need](#what-the-scripts-need)) and asks before running it; without `winget`, it gives the download page. It then builds the ROM and prints its size and MD5.
 

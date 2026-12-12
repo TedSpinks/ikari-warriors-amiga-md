@@ -40,7 +40,7 @@ py="$(find_python)"; javac="$(find_javac)"; mm=""; if [ "$mdplus" = 1 ]; then mm
 need=""; formulae=""
 if [ -z "$py" ]; then need="$need\n  Python 3.9 or newer: https://www.python.org/downloads/"; formulae="$formulae python"; fi
 if [ -z "$javac" ]; then need="$need\n  a Java JDK, version 8 or newer: https://adoptium.net/"; formulae="$formulae openjdk"; fi
-if [ "$mdplus" = 1 ] && [ -z "$mm" ]; then need="$need\n  MAME (only for --mdplus): https://formulae.brew.sh/formula/mame (or give --mame PATH)"; formulae="$formulae mame"; fi
+if [ "$mdplus" = 1 ] && [ -z "$mm" ]; then need="$need\n  MAME, tested with 0.261 and 0.289 (only for --mdplus): https://formulae.brew.sh/formula/mame (or give --mame PATH)"; formulae="$formulae mame"; fi
 if [ -n "$need" ]; then
   printf "Not found on this Mac:$need\n"
   a=""
