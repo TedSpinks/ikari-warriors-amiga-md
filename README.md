@@ -185,17 +185,17 @@ Then [check the result](#check-the-result).
 
 Every build prints the ROM's size (**786,432 bytes**) and its MD5. The ROM is named `ikari.md`. The `ikari_work` folder left by the build contains data extracted from your disk image; do not share it. The ROM should be the same on macOS, Windows and Linux, and in Docker. With all three files (disk image, `ikari.zip` and Sega ROM), its MD5 should be:
 ```
-188a5d4d9685eefcbfa0b3a28d87df96
+6c44087e1326407b61491297d1776a9a
 ```
 
 With fewer files, the MD5 is different: without `ikari.zip` the text uses the Amiga font, and without a Sega ROM the logo screen is black. The game is otherwise the same.
 
 | Built with | MD5 |
 |---|---|
-| Disk image, `ikari.zip` and Sega ROM | 188a5d4d9685eefcbfa0b3a28d87df96 |
-| Disk image and `ikari.zip` | 48149e897b0276a295f5a19f768877ee |
-| Disk image and Sega ROM | 62862b9bf5b6390c06c874ca369d3721 |
-| Disk image only | 32e96a7728d51e11b11fb478bd72066a |
+| Disk image, `ikari.zip` and Sega ROM | 6c44087e1326407b61491297d1776a9a |
+| Disk image and `ikari.zip` | c408f1f079c97b66f44cd73514b32897 |
+| Disk image and Sega ROM | 0196beaa28ce725eedc7254cbd8c254f |
+| Disk image only | bf10288553302736e9cbb2a891d8ba51 |
 
 The three supported Sega ROMs give the same result, and making the arcade music does not change the ROM.
 
