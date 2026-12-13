@@ -174,6 +174,9 @@ SPR16+=[('PB0',0x4a388),('PB1',0x4a428),('PB2',0x4a4c8),('PB3',0x4a568),('PB4',0
 SPR16+=[('HM0',0x4a928),('HM1',0x4a9c8),('CM0',0x4aa68),('CM1',0x4ab08),('RT0',0x4aba8),('RT1',0x4ac48),('RK0',0x4ad88),('RK1',0x4ae28)]
 SPR16+=[('BB%d'%k,a_) for k,a_ in enumerate([0x4bf08,0x4bc88,0x4bfa8,0x4bdc8,0x4be68,0x4c048,0x4bd28,0x4c0e8])]
 SPR16+=[('EG%d'%k,0x4b508+0xa0*k) for k in range(6)]
+# pickups flash ($a484 -> $fb18, tables $12ffc..$1302c): every pickup alternates with the POW frame, except fuel, which has its own second frame
+SPR16X=[('POW',0x4aec8)]   # placed last in VRAM (the free space left is in small pieces)
+FUEL_FR=[0x4b148,0x4b1e8]   # fuel's two pictures: no room for a second resident frame, so they are streamed into fuel's own cells (S_IT2), after the grenade frames in arr_gren (frames 12, 13)
 HLF_ALL={0:[0x5e108,0x5e4c8,0x5e888,0x5ec48],1:[0x5f008,0x5f3c8],2:[0x5ca88,0x5ce48],3:[0x5d208,0x5d5c8,0x5d988,0x5dd48]}
 # streamed frames (ROM only; one VRAM slot each)
 TORSO_BASE=[0x43448,0x44348,0x42b88,0x43808,0x43088,0x43bc8,None,0x43f88]   # port dir order: up, up-left, left, down-left, down, down-right, right(=mirrored left), up-right
@@ -233,7 +236,7 @@ usage=[0]*16
 for it in SPRS:
     for mk,v in sprite_pixels(it[1],it[2]):
         if mk and v: usage[v]+=1
-for a_ in [a for n,a in SPR16]+GREN_FR+[a for f in EXPL_FR for a in f]:
+for a_ in [a for n,a in SPR16+SPR16X]+GREN_FR+FUEL_FR+[a for f in EXPL_FR for a in f]:
     for mk,v in sprite_pixels16(a_):
         if mk and v: usage[v]+=1
 for b_ in [b for b in TORSO_BASE if b]+[0x42b88]:
@@ -303,7 +306,7 @@ torso_fr=[]
 for d,b_ in enumerate(TORSO_BASE):
     for k_ in range(3):
         torso_fr.append(sprite_cells(0x42b88+0x140*k_,16,True) if b_ is None else sprite_cells(b_+0x140*k_,16))
-gren_fr=[sprite_cells16(a_) for a_ in GREN_FR]
+gren_fr=[sprite_cells16(a_) for a_ in GREN_FR+FUEL_FR]
 expl_fr=[[c_ for a_ in f for c_ in sprite_cells16(a_)] for f in EXPL_FR]
 ab=place(8); names.append(('TORSO',ab)); placed.append((ab,torso_fr[0]))
 # player's tank, streamed: hull frame = set*4+f (2-frame sets repeated), 24 cells (A then B); turret 8 directions, 12 cells
@@ -339,6 +342,8 @@ for nm_,n_ in (('LEGS',4),('LEGS2',4),('TORSO2',8),('HULLA2',24),('TURRET2',12),
     if nm_=='HULLA2': names.append(('HULLB2',ab+12))
 ab=place(4); names.append(('GREN',ab)); placed.append((ab,gren_fr[0]))
 ab=place(16); names.append(('EXPL',ab)); placed.append((ab,expl_fr[0]))
+for n,a_ in SPR16X:
+    ab=place(4); names.append((n,ab)); placed.append((ab,sprite_cells16(a_)))
 # streamed slots: enemy explosion (4 frames, 16 cells), heli/boss (5 pieces x 12 cells), end objects (14 pieces x 12 cells)
 HB_ADDR=[a_ for a_s in ([0x55dc8,0x56908,0x56728],[0x55fa8,0x56ae8,0x56188],[0x56548,0x57088,0x56ea8],[0x55a08,0x57268,0x56368],[0x55be8,0x57448,0x56cc8]) for a_ in a_s]   # heli: piece*3 + rotor frame (pieces = records 26..30)
 HB_ADDR+=[0x68d88,0x68f68,0x69148,0x69328]                                                      # boss hull quarters (records 26..29)

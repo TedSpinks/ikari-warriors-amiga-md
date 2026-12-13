@@ -129,6 +129,7 @@ struct game {
   short hx[MAXE], hy[MAXE], hon[MAXE], htx[MAXET], hty[MAXET], hton[MAXET], hbx[MAXEB], hby[MAXEB], hbon[MAXEB], hs_on;
   short pbx[8], pby[8], pbon[8];   /* player bullets before this tick (index player*4+slot): half-step drawing */
   short hwy[5], hwon[5];           /* heli / boss pieces (wo[0..4]) before this tick: half-step drawing */   /* positions before this tick (drawing only: half-step smoothing) */
+  short fuh;          /* fuel pickup picture in VRAM (S_IT2): 0 the icon, 1 its second frame, -1 unknown (the flash) */
 };
 #define G ((struct game*)0xFF0100)
 /* state that survives init_game: high-score table, speed setting, screen input state (fixed RAM block, checked by magic at boot) */

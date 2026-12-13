@@ -444,7 +444,11 @@ build_sprites:
 .it:    move.w  (a2)+,d2
         tst.w   ITEM_ON(a4)
         beq.s   .itn
-        move.w  ITEM_Y(a4),d0
+        addq.w  #1,ITEM_PAD(a4)         ; the pickup flash counts real frames (16 per picture like the arcade; the Amiga's 2 ticks looked too fast)
+        btst    #4,ITEM_PAD+1(a4)       ; ITEM_PAD = frames since the pickup appeared: frames 16-31 of every 32 show the second picture
+        beq.s   .it1                    ; (POW, fuel its own; Amiga $a484/$fb18 holds each 2 ticks, the arcade 16 frames: arcade timing)
+        move.w  14(a2),d2               ; t_it2, same index
+.it1:   move.w  ITEM_Y(a4),d0
         move.w  #S1616,d1
         move.w  ITEM_X(a4),d3
         bsr     emit
@@ -468,4 +472,5 @@ et_a:   dc.w    S_TA0_0,S_TA1_0,S_TA2_0,S_TA3_0
 et_b:   dc.w    S_TB0_0,S_TB1_0,S_TB2_0,S_TB3_0
 t_shot: dc.w    0,S_PB0,S_PB1,S_TS0,S_TS1,S_TS2,0,0,S_PB2,S_PB3,S_PB4   ; by kind 1-5 (6 = grenade slot), 8-10 = the bullet's end splash
 t_it:   dc.w    S_IT0,S_IT1,S_IT2,S_IT3,S_IT4,S_IT5,S_IT6,S_IT7
+t_it2:  dc.w    S_POW,S_POW,S_IT2,S_POW,S_POW,S_POW,S_POW,S_POW    ; must follow t_it (read at 14(a2)); fuel: its second picture is streamed into S_IT2 (main28.c push)
 ex_tab: dc.w    0,-8,-8, 4,-8,8, 8,8,-8, 12,8,8          ; tile offset, dy, dx

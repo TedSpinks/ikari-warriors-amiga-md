@@ -123,6 +123,8 @@ static void push(struct game *g){
   snd_dma(1);
   if(g->nspr==0){ u16 *q=(u16*)0xFF1000; q[0]=0; q[1]=0; q[2]=0; q[3]=0; g->nspr=1; }
   dma_vram(SPR_TAB,0xFF1000,g->nspr*4);
+  { int f=0; if(g->it[2].on) f=(g->it[2].pad>>4)&1;   /* fuel pickup flash: its two pictures share S_IT2, frames 16-31 of every 32 show the second */
+    if(f!=g->fuh){ g->fuh=f; dma_vram((u32)S_IT2*32,(u32)&gren_cells[(12+f)*32],64); } }
   VDP_CTRL32=VSRAM_W(0); VDP_DATA=0; VDP_DATA=g->vs;
   if(g->cvs<g->cvn){   /* level start wipe: uncover plane A rows from the bottom up (the cover is drawn by start_game) */
     while(g->cvs<g->cvn){ int r=27-g->cvs; VDP_CTRL32=VRAM_W(0xC000+(u32)(r*64)*2); { int hr=HBR(r); for(int k=0;k<7;k++) VDP_DATA=HB[hr+k]; for(int k=0;k<26;k++) VDP_DATA=0; for(int k=7;k<14;k++) VDP_DATA=HB[hr+k]; } g->cvs++; }   /* the playfield cells go clear, the side bands get their border / HUD cells back */
@@ -343,6 +345,7 @@ static void init_game(struct game *g){
   g->cvn=0; g->cvs=0; g->cvp=0;
   /* VRAM keeps whatever was streamed before a restart: force every streamed slot to be uploaded again */
   for(int i=0;i<4;i++) g->rph[i]=-1;
+  g->fuh=-1;
   /* terrain pool: nothing resident, all POOL slots free; collision map = ROM map */
   mem_zero(TREF,N_TCELLS); mem_zero(TSLOT,N_TCELLS);
   pool_init(g);   /* the 168 gate/colonel slots are extra pool cells while the start picture (412 cells) is in the plane; purge_extras() takes them back */
@@ -361,7 +364,7 @@ void drop(struct game *g,int x,int y){   /* also called from hot.s */
   else if(r<=200){ k=4; if(rnd()&1) k=5; }
   else { k=7; if(rnd()&1) k=6; }
   if(g->it[k].on) return;
-  g->it[k].on=1; g->it[k].x=x; g->it[k].y=y;
+  g->it[k].on=1; g->it[k].x=x; g->it[k].y=y; g->it[k].pad=0;   /* pad: frames since it appeared (the flash, sprites.s) */
 }
 /* a killed soldier plays its 8 death frames; the score goes to the player who killed it */
 static void kill_enemy(struct game *g,struct enemy *e,struct player *by){

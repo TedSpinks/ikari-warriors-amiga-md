@@ -133,7 +133,7 @@ static struct wo *wexp_cur(struct game *g){
   for(int i=0;i<3;i++) if(g->wx[i].on){ g->wx[i].a=0; g->wxf=-1; return &g->wx[i]; }
   return 0;
 }
-static void wdrop(struct game *g,int x,int y){ int k=rnd()&3; if(g->it[k].on==0){ g->it[k].on=1; g->it[k].x=x; g->it[k].y=y; } }
+static void wdrop(struct game *g,int x,int y){ int k=rnd()&3; if(g->it[k].on==0){ g->it[k].on=1; g->it[k].x=x; g->it[k].y=y; g->it[k].pad=0; } }
 static void wexp_update(struct game *g){
   struct wo *w=wexp_cur(g);
   if(w==0) return;

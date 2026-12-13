@@ -161,9 +161,10 @@
 #define S_BURN2 2008
 #define S_GREN 2020
 #define S_EXPL 2024
+#define S_POW 2040
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define N_TCELLS 1796
-#define N_SCELLS 1358
+#define N_SCELLS 1362
 extern const u16 *const pal0; extern const u16 *const pal1; extern const u16 *const pal2; extern const u16 *const pal3; extern const u16 *const tile2cell; extern const u16 *const levelmap; extern const u32 *const terrain_cells; extern const u32 *const spr_cells; extern const u32 *const font_cells; extern const u32 *const font_cells_g; extern const u16 *const spawn_tab; extern const u8 *const raw_map; extern const u8 *const tile_attr; extern const u16 *const wall_tab; extern const u16 *const fort_tab; extern const u16 *const seg_tab; extern const u16 *const pt_hdr; extern const u16 *const pt_run; extern const u32 *const torso_cells; extern const u32 *const hull_cells; extern const u32 *const tur_cells; extern const u32 *const burn_cells; extern const u32 *const legs_cells; extern const u32 *const gren_cells; extern const u32 *const expl_cells; extern const u16 *const pt_nfr; extern const u32 *const pt_data; extern const u32 *const hb_cells; extern const u32 *const gc_cells; extern const u8 *const end_txt;
 #define FONT_BASE 417
 #define N_SEG 10

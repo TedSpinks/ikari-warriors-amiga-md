@@ -514,6 +514,32 @@
 "offset": 394752,
 "length": 11420,
 "sha1_from_disk": "6abf0ab329d40881f69a20e0bb2f43a9b4de51b2"
+},
+"ram_04aec8": {
+"pieces": [
+[
+269280,
+160
+]
+],
+"length": 160,
+"sha1_reference": "d981a0ea545dff43f415107c85517664070d2783",
+"sha1_from_disk": "d981a0ea545dff43f415107c85517664070d2783",
+"bytes_not_on_disk": 0,
+"ram_addr": 306888
+},
+"ram_04b1e8": {
+"pieces": [
+[
+270080,
+160
+]
+],
+"length": 160,
+"sha1_reference": "76c78b105816b42f54accc2c909fcca7f0c77bdc",
+"sha1_from_disk": "76c78b105816b42f54accc2c909fcca7f0c77bdc",
+"bytes_not_on_disk": 0,
+"ram_addr": 307688
 }
 }
 }
