@@ -34,7 +34,8 @@ def render(mame, zipfile, cmd, secs, work, fps, logdir='.'):
     if not os.path.exists(wav) or not os.path.exists(stamp):
         sys.exit('MAME did not produce the sound (exit %d):\n%s' % (r.returncode, r.stdout[-1500:]))
     rate, a = read_wav(wav)
-    t0 = float(open(stamp).read())
+    s = open(stamp).read().strip().replace(',', '.')   # microseconds; an older stamp may be in seconds with a locale's decimal comma
+    t0 = float(s) / 1e6 if '.' not in s else float(s)
     x = a[:, 0].astype(np.float64)
     if rate != 48000:
         from scipy.signal import resample_poly

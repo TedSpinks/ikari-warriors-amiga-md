@@ -39,7 +39,8 @@ emu.register_frame_done(function()
       cpu.state["PC"].value = 0xdff0
     end)
     log("park main cpu: %s %s", tostring(ok), tostring(err))
-    local f = io.open(stamp, "w"); f:write(string.format("%.6f\n", m.time:as_double())); f:close()
+    -- whole microseconds: %f would follow the computer's locale (a decimal comma on Spanish, German or French Windows)
+    local f = io.open(stamp, "w"); f:write(string.format("%d\n", math.floor(m.time:as_double() * 1000000 + 0.5))); f:close()
     done_at = m.time:as_double() + secs
   elseif done_at and m.time:as_double() >= done_at then
     m:exit()
