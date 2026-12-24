@@ -412,16 +412,43 @@ static void rank_style(void){
   VDP_DATA=0x000; VDP_DATA=0x000; VDP_DATA=0xEEE; VDP_DATA=0xEEE; VDP_DATA=0xEEE; VDP_DATA=0x000; VDP_DATA=0xEEE; for(int i=7;i<16;i++) VDP_DATA=0;
   VDP_DATA=0x000; VDP_DATA=0x000; VDP_DATA=0x4EE; VDP_DATA=0x4CC; VDP_DATA=0x4AA; VDP_DATA=0x000; VDP_DATA=0x288; for(int i=7;i<16;i++) VDP_DATA=0;
 }
-static void rank_draw(void){
+/* the look shared by the high score table and the POWER UPS screen: font, colours and background by FONT COLOR (call after scr_begin) */
+static void rank_look(void){
   rank_style();
   if(PS->ovs){ VDP_CTRL32=VRAM_W(PLANE_B); for(int k=0;k<40;k++) VDP_DATA=2046; VDP_CTRL32=VRAM_W(PLANE_B+(u32)(27*64)*2); for(int k=0;k<40;k++) VDP_DATA=2046; }   /* FULL: no black bars */
   VDP_CTRL32=VRAM_W(PLANE_B+(u32)(26*64)*2); for(int k=0;k<40;k++) VDP_DATA=2046;   /* the grey runs one text row further down (row 26), like the title */
+}
+static void rank_draw(void){
+  rank_look();
   stext(12,2,"BEST 10 RANKING",0);
   stext(8,5,"RANK",0); stext(17,5,"SCORE",0); stext(27,5,"NAME",0);
   for(int i=0;i<10;i++) rank_row(i,0);
 }
-static int rank_screen(int frames){
-  scr_begin(); rank_draw(); scr_show();
+/* ---- POWER UPS (attract loop, every other time in place of the high score table) ---- */
+#define PWR_CELL 440   /* the four icons, 4 cells each (free VRAM on this screen) */
+static void pwr_icon(int n,int x,int y,int cell,int link){   /* sprite n: a 16x16 icon in palette line 3 */
+  VDP_CTRL32=VRAM_W(0xD000+(u32)n*8);
+  VDP_DATA=y+128; VDP_DATA=0x500|link; VDP_DATA=0x6000|cell; VDP_DATA=x+128;
+}
+static void pwr_load(int i,int s){   /* icon i = the pickup's own sprite cells (spr_cells, the same art as in the game) */
+  int o=0;
+  for(int sg=0;sg<N_SEG;sg++){ int sc=seg_tab[sg*3], sn=seg_tab[sg*3+1], so=seg_tab[sg*3+2]; if(s>=sc) if(s<sc+sn) o=so+(s-sc); }   /* where its cells are in spr_cells (see load_game_vram) */
+  VDP_CTRL32=VRAM_W((u32)(PWR_CELL+i*4)*32); for(int k=0;k<32;k++) VDP_DATA32=spr_cells[o*8+k];
+}
+static void power_draw(void){
+  rank_look();
+  VDP_CTRL32=CRAM_W(96); for(int i=0;i<16;i++) VDP_DATA=pal1[i];   /* line 3: the game's sprite colours */
+  pwr_load(0,S_IT4); pwr_load(1,S_IT3); pwr_load(2,S_IT6); pwr_load(3,S_IT7);   /* L S F B */
+  pwr_icon(0,16,44,PWR_CELL,1); pwr_icon(1,16,68,PWR_CELL+4,2); pwr_icon(2,16,92,PWR_CELL+8,3);
+  pwr_icon(3,16,132,PWR_CELL+12,4); pwr_icon(4,16,172,PWR_CELL+8,5); pwr_icon(5,72,172,PWR_CELL+12,0);
+  stext(15,2,"POWER UPS",2);
+  stext(5,6,"LONG",2);      stext(14,6,"LONGER SHOT RANGE",0);
+  stext(5,9,"STANDARD",2);  stext(14,9,"NORMAL SHOT RANGE",0);
+  stext(5,12,"FIRE",2);     stext(14,12,"BULLETS FLY OVER SCENERY",0); stext(14,14,"SHELLS PIERCE ENEMIES TOO",0);
+  stext(5,17,"BLAST",2);    stext(14,17,"BIGGER GRENADE AND",0);       stext(14,19,"TANK SHELL BLASTS",0);
+  stext(5,22,"AND",2);      stext(14,22,"TANK SHELLS PIERCE",0);       stext(14,24,"AND HAVE BIGGER BLASTS",0);
+}
+static int rank_wait(int frames){   /* 0 = time is up, 1 / 2 = START on pad 1 / 2 */
   for(int f=0;f<frames;f++){
     wait_vb();
     int c0=pad_cur(0), c1=pad_cur(1);
@@ -430,6 +457,14 @@ static int rank_screen(int frames){
     if(p1&128) return 2;
   }
   return 0;
+}
+static int rank_screen(int frames){
+  scr_begin(); rank_draw(); scr_show();
+  return rank_wait(frames);
+}
+static int power_screen(int frames){
+  scr_begin(); power_draw(); scr_show();
+  return rank_wait(frames);
 }
 /* insert a score: rank 0-9 or -1; the new row gets a blank name; ties go below */
 static int hs_insert(long s){
@@ -1087,6 +1122,7 @@ static void sega_logo(void){
   }
 }
 static int attract(struct game *g){
+  int pw=0;   /* 0 = the high score table next, 1 = POWER UPS next */
   for(;;){
     snd_music(-1); snd_stop_ch(1); snd_stop_ch(2);
     snd_title();   /* (MD+ track 3 or PCM effect 15) the arcade title tune ($70, 16 s, rendered from the arcade as PCM: the FM conversion (music/arc, tune4) lost the drum hits and some notes; plays once over the title and the ranking, silence after it; no game music in the title) */
@@ -1096,7 +1132,8 @@ static int attract(struct game *g){
     while(r==-1) r=title_screen(ATT_TITLE,1);   /* back from OPTIONS: the title with the menu again */
     if(r==-2) continue;                         /* B in the menu: the title from the start */
     if(r>0) return r;
-    r=rank_screen(ATT_RANK); if(r>0) continue;   /* START on the ranking or in the demo goes back to the title */
+    if(pw==0){ pw=1; r=rank_screen(ATT_RANK); } else { pw=0; r=power_screen(ATT_RANK); }   /* the two take turns, for the same time (the loop stays as long as the tune) */
+    if(r>0) continue;   /* START on the ranking or in the demo goes back to the title */
     snd_stop_ch(1); snd_music_keep(0);   /* the game tune starts with the demo (already playing in Amiga mode: the title tune is the same song), like the arcade ($41) */
     start_game(g,0); r=game_loop(g); if(r>0) continue;
     g->gov=1; hud(g); clear_text(13,13,11); put_text(14,13,"GAME OVER");   /* the arcade shows GAME OVER over the last picture of the demo */
