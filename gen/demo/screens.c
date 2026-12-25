@@ -87,7 +87,7 @@ static void ctl_save(void){
   }
   sram_wb(o,(int)((sum>>8)&255)); sram_wb(o+1,(int)(sum&255));
   sram_wb(126,0xA0+PS->ovs);   /* OVERSCAN (outside the sum: an older save simply has no tag and stays CROP) */
-  sram_wb(127,0xB0+PS->rk);    /* FONT COLOR: 0 AMIGA, 1 ARCADE (outside the sum; no tag = AMIGA) */
+  sram_wb(127,0xB0+PS->rk);    /* COLOR SCHEME: 0 AMIGA, 1 ARCADE (outside the sum; no tag = AMIGA) */
 }
 static int ctl_rb(int *o,unsigned *sum){ int v=sram_rb(*o); *sum+=v; (*o)++; return v; }
 static int ctl_load(void){   /* 1 = valid */
@@ -156,7 +156,7 @@ static void sram_load(void){
   }
   ctl_defaults();
   int cok=0; if(ok) cok=ctl_load();
-  PS->rk=0; if(ok){ int rk=sram_rb(127); if(rk==0xB1) PS->rk=1; }   /* FONT COLOR: default AMIGA (an old OVERLAY tag, 0xB2, or none, reads as AMIGA) */
+  PS->rk=0; if(ok){ int rk=sram_rb(127); if(rk==0xB1) PS->rk=1; }   /* COLOR SCHEME: default AMIGA (an old OVERLAY tag, 0xB2, or none, reads as AMIGA) */
   if(ok){ int ov=sram_rb(126); if(ov==0xA1) PS->ovs=1; if(ov==0xA0) PS->ovs=0; }   /* default FULL; a save that chose CROP keeps it */
   if(ok) if(cok==0) PS->spd=1;   /* first start of this version with an older save: Amiga PAL is the new default speed */
   *(volatile u8*)0xA130F1=0;
@@ -412,7 +412,7 @@ static void rank_style(void){
   VDP_DATA=0x000; VDP_DATA=0x000; VDP_DATA=0xEEE; VDP_DATA=0xEEE; VDP_DATA=0xEEE; VDP_DATA=0x000; VDP_DATA=0xEEE; for(int i=7;i<16;i++) VDP_DATA=0;
   VDP_DATA=0x000; VDP_DATA=0x000; VDP_DATA=0x4EE; VDP_DATA=0x4CC; VDP_DATA=0x4AA; VDP_DATA=0x000; VDP_DATA=0x288; for(int i=7;i<16;i++) VDP_DATA=0;
 }
-/* the look shared by the high score table and the POWER UPS screen: font, colours and background by FONT COLOR (call after scr_begin) */
+/* the look shared by the high score table and the POWER UPS and CREDITS screens: font, colours and background by COLOR SCHEME (call after scr_begin) */
 static void rank_look(void){
   rank_style();
   if(PS->ovs){ VDP_CTRL32=VRAM_W(PLANE_B); for(int k=0;k<40;k++) VDP_DATA=2046; VDP_CTRL32=VRAM_W(PLANE_B+(u32)(27*64)*2); for(int k=0;k<40;k++) VDP_DATA=2046; }   /* FULL: no black bars */
@@ -684,7 +684,7 @@ static int options_screen(void){
   }
 }
 
-/* ---- OPTIONS (normal build): P1 / P2 CONTROLS, MUSIC (only with MD+ tracks), MUSIC TEST, SOUND TEST ---- */
+/* ---- OPTIONS (normal build): P1 / P2 CONTROLS, AUDIO (MUSIC only with MD+ tracks, MUSIC TEST, SOUND TEST), SCORE RESET, COLOR SCHEME, OVERSCAN, CREDITS ---- */
 static int str_len(const char *t){ int n=0; while(t[n]) n++; return n; }
 static void rtext(int rcol,int row,const char *t,int line){ stext(rcol+1-str_len(t),row,t,line); }   /* right-justified: the last character is in column rcol */
 static void spad(int col,int row,const char *t,int w,int line){   /* text then blanks up to w cells: the cells are never blanked first, so nothing flickers */
@@ -799,10 +799,21 @@ static void mtest_play(int showm){
   if(n==2) snd_music(1);
   if(n==3) snd_music(2);
 }
-static int opt2_id(int i,int showm){ if(i<2) return i; if(showm) return i; return i+1; }   /* ids: 0 P1, 1 P2, 2 MUSIC, 3 MUSIC TEST, 4 SOUND TEST, 5 SCORE RESET, 6 FONT COLOR, 7 OVERSCAN, 8 BACK (MUSIC only with MD+) */
-static void opt2_ptr(int i,int sel){ int row=6+i+i; if(i==sel) sput(3,row,'>',1); else sput(3,row,' ',0); }
-static void opt2_val(int i,int showm){   /* only the value cells */
-  int row=6+i+i; int id=opt2_id(i,showm);
+/* two pages: pg 0 = OPTIONS, 1 = AUDIO, 2 = AUDIO with MD+ (it also has MUSIC).
+   ids: 0 P1, 1 P2, 2 MUSIC, 3 MUSIC TEST, 4 SOUND TEST, 5 SCORE RESET, 6 COLOR SCHEME, 7 OVERSCAN, 8 BACK, 9 AUDIO, 10 CREDITS */
+static int opt2_id(int i,int pg){
+  if(pg==0){   /* P1, P2, AUDIO, SCORE RESET, COLOR SCHEME, OVERSCAN, CREDITS, BACK */
+    if(i<2) return i; if(i==2) return 9; if(i<6) return i+2; if(i==6) return 10; return 8;
+  }
+  if(pg==1) i++;   /* no MUSIC */
+  if(i<3) return i+2; return 8;
+}
+static int opt2_n(int pg){ if(pg==0) return 8; return 2+pg; }
+static void opt2_head(int pg){ if(pg==0) stext(16,4,"OPTIONS",0); else stext(17,4,"AUDIO",0); }
+#define OPT_ROW 7   /* the first item: the same gap under the heading as on CONTROLS */
+static void opt2_ptr(int i,int sel){ int row=OPT_ROW+i+i; if(i==sel) sput(3,row,'>',1); else sput(3,row,' ',0); }
+static void opt2_val(int i,int pg){   /* only the value cells */
+  int row=OPT_ROW+i+i; int id=opt2_id(i,pg);
   if(id==2){ if(PS->music==1) rpad(33,row,"ARCADE",6,1); else rpad(33,row,"AMIGA",6,1); }
   if(id==3) put2(32,row,PS->tmus,1);
   if(id==4) put2(32,row,PS->tsfx,1);
@@ -810,8 +821,8 @@ static void opt2_val(int i,int showm){   /* only the value cells */
   if(id==6){ if(PS->rk) rpad(33,row,"ARCADE",6,1); else rpad(33,row,"AMIGA",6,1); }
   if(id==7){ if(PS->ovs) rpad(33,row,"FULL",6,1); else rpad(33,row,"CROP",6,1); }
 }
-static void opt2_row(int i,int sel,int showm){   /* a whole row, for building the screen */
-  int row=6+i+i; int id=opt2_id(i,showm);
+static void opt2_row(int i,int sel,int pg){   /* a whole row, for building the screen */
+  int row=OPT_ROW+i+i; int id=opt2_id(i,pg);
   opt2_ptr(i,sel);
   if(id==0) stext(6,row,"P1 CONTROLS",1);
   if(id==1) stext(6,row,"P2 CONTROLS",1);
@@ -819,10 +830,12 @@ static void opt2_row(int i,int sel,int showm){   /* a whole row, for building th
   if(id==3) stext(6,row,"MUSIC TEST",1);
   if(id==4) stext(6,row,"SOUND TEST",1);
   if(id==5) stext(6,row,"SCORE RESET",1);
-  if(id==6) stext(6,row,"FONT COLOR",1);
+  if(id==6) stext(6,row,"COLOR SCHEME",1);
   if(id==7) stext(6,row,"OVERSCAN",1);
   if(id==8) stext(6,row,"BACK",1);
-  opt2_val(i,showm);
+  if(id==9) stext(6,row,"AUDIO",1);
+  if(id==10) stext(6,row,"CREDITS",1);
+  opt2_val(i,pg);
 }
 static int sfx_idx(int n){   /* SOUND TEST number -> effect index: 1-11 the Amiga effects, 12 / 13 the tank engine (driving / steering), then the two arcade ones (intro 12, boarding 13) */
   if(n<=3) return n-1;
@@ -862,16 +875,16 @@ static void mus_name(int n,int showm,int row){
     if(n==5) spad(4,row,"GATE BATTLE",36,1);
   }
 }
-static void opt2_name(int sel,int showm){   /* the name of the chosen song / sound, under the hint */
-  int id=opt2_id(sel,showm);
-  if(id==3) mus_name(PS->tmus,showm,25);
+static void opt2_name(int sel,int pg){   /* the name of the chosen song / sound, under the hint */
+  int id=opt2_id(sel,pg);
+  if(id==3) mus_name(PS->tmus,(pg==2)?1:0,25);
   if(id==4) sfx_name(PS->tsfx,25);
   if(id<3) spad(4,25,"",36,0);
   if(id>4) if(id!=6) spad(4,25,"",36,0);
-  if(id==6) spad(4,25,"FONT AND BACKGROUND",36,0);   /* what it changes, under the hint (like the song name under MUSIC TEST's hint) */
+  if(id==6) spad(4,25,"TEXT AND BACKGROUND COLORS",36,0);   /* what it changes, under the hint (like the song name under MUSIC TEST's hint) */
 }
-static void opt2_hint(int sel,int showm){
-  int id=opt2_id(sel,showm);
+static void opt2_hint(int sel,int pg){
+  int id=opt2_id(sel,pg);
   spad(4,23,"",36,0);
   if(id==2) spad(4,24,"LEFT OR RIGHT TO CHANGE",36,0);
   if(id==6) spad(4,24,"LEFT OR RIGHT TO CHANGE",36,0);
@@ -880,32 +893,53 @@ static void opt2_hint(int sel,int showm){
   if(id==4) spad(4,24,"LEFT OR RIGHT TO CHOOSE - A TO PLAY",36,0);
   if(id==5) spad(4,24,"HOLD A B X Y AND START TO RESET",36,0);   /* SCORE RESET */
   if(id<2) spad(4,24,"",36,0);
-  if(id==8) spad(4,24,"",36,0);
-  opt2_name(sel,showm);
+  if(id>=8) spad(4,24,"",36,0);   /* BACK, AUDIO, CREDITS */
+  opt2_name(sel,pg);
 }
 /* all rows (the screen is blank or being built) */
-static void opt2_draw(int sel,int showm,int n){ for(int i=0;i<n;i++) opt2_row(i,sel,showm); opt2_hint(sel,showm); }
-static int options_new(void){
-  int showm=mdp_present();
-  int n=8; if(showm) n=9;
+static void opt2_draw(int sel,int pg){ int n=opt2_n(pg); for(int i=0;i<n;i++) opt2_row(i,sel,pg); opt2_hint(sel,pg); }
+/* CREDITS: the names from the Amiga version's start screen, and the port's. Same look as the high score table. Any button goes back */
+static void credits_screen(void){
+  scr_begin(); rank_look();
+  stext(16,2,"CREDITS",2);
+  stext(4,5,"AMIGA VERSION",2);
+  stext(4,7,"68000 BY",0);        stext(20,7,"MARK BULLOCK",0); stext(20,9,"NEIL METCALFE",0);
+  stext(4,11,"AMIGNATED BY",0);   stext(20,11,"R FRANKISH",0);
+  stext(4,13,"GRAPHICS BY",0);    stext(20,13,"P TATTERSALL",0);
+  stext(4,15,"MUSIC BY",0);       stext(20,15,"J C BROOKE",0);
+  stext(4,18,"AMIGA-MD PORT",2);
+  stext(4,20,"CREATED BY",0);     stext(20,20,"TED SPINKS",0);
+  stext(4,22,"AI ASSISTANCE",0);  stext(20,22,"CLAUDE",0);
+  stext(4,24,"SOUND DRIVER",0);   stext(20,24,"S DALLONGEVILLE",0);
+  scr_show();
+  PS->prev[0]=0xff; PS->prev[1]=0xff;
+  for(;;){
+    wait_vb();
+    int c0=pad_cur(0), c1=pad_cur(1);
+    int p=pad_press(0,c0)|pad_press(1,c1);
+    if(p&(16|32|64|128)) return;
+  }
+}
+static int options_page(int pg){
+  int showm=0; if(pg==2) showm=1;
+  int n=opt2_n(pg);
   if(PS->tmus>mtest_max(showm)) PS->tmus=1;
   int sel=0; PS->rdone=0; PS->rhold=0;
-  scr_begin(); opt_style();
-  stext(16,4,"OPTIONS",0);
-  opt2_draw(sel,showm,n);
-  scr_show();
+  if(pg==0){ scr_begin(); opt_style(); } else body_clear();   /* AUDIO opens on the same grey screen: no display-off flash */
+  opt2_head(pg); opt2_draw(sel,pg);
+  if(pg==0) scr_show();
   PS->prev[0]=0xff; PS->prev[1]=0xff;
   for(;;){
     wait_vb();
     int c0=pad_cur6(0), c1=pad_cur6(1);
     int p=pad_press(0,c0&255)|pad_press(1,c1&255);
-    int ch=0; int id=opt2_id(sel,showm); int osel=sel;   /* ch 1 all rows, 2 this row, 3 the old and new row + hint (redrawing the whole menu in the vblank flickered) */
+    int ch=0; int id=opt2_id(sel,pg); int osel=sel;   /* ch 1 all rows, 2 this row, 3 the old and new row + hint (redrawing the whole menu in the vblank flickered) */
     if(p&1){ sel--; if(sel<0) sel=n-1; ch=3; }
     if(p&2){ sel++; if(sel>=n) sel=0; ch=3; }
     if(p&32) if(id!=5){ snd_music(-1); snd_stop_ch(1); snd_stop_ch(2); return 0; }   /* B = back (not on RESET SCORES: B is part of its combination) */
     if(id==2) if(p&(4|8|16|64|128)){ PS->music=1-PS->music; if(PS->tmus>mtest_max(showm)) PS->tmus=1; sram_save(); snd_music(-1); ch=1; }
     if(id==7) if(p&(4|8|16|64|128)){ PS->ovs=1-PS->ovs; sram_save(); ovs_apply(); ch=2; }
-    if(id==6) if(p&(4|8|16|64|128)){ PS->rk=1-PS->rk; sram_save(); ch=2; }   /* FONT COLOR: AMIGA / ARCADE (the high score screen and the in-game font) */
+    if(id==6) if(p&(4|8|16|64|128)){ PS->rk=1-PS->rk; sram_save(); ch=2; }   /* COLOR SCHEME: AMIGA / ARCADE (text and backgrounds: high score table, POWER UPS, CREDITS, level start, in-game text) */
     if(p&(1|2|4|8)){ snd_music(-1); snd_stop_ch(1); snd_stop_ch(2); }   /* any move stops the test sound */
     if(id==3){
       if(p&8){ PS->tmus++; if(PS->tmus>mtest_max(showm)) PS->tmus=1; ch=2; }
@@ -922,8 +956,10 @@ static int options_new(void){
     }
     if(p&(1|2|4|8)) PS->tplay=0;
     if(p&(16|64|128)){
-      if(id==0){ snd_music(-1); snd_stop_ch(1); snd_stop_ch(2); ctl_screen(0); body_clear(); stext(16,4,"OPTIONS",0); opt2_draw(sel,showm,n); PS->prev[0]=0xff; PS->prev[1]=0xff; }
-      if(id==1){ snd_music(-1); snd_stop_ch(1); snd_stop_ch(2); ctl_screen(1); body_clear(); stext(16,4,"OPTIONS",0); opt2_draw(sel,showm,n); PS->prev[0]=0xff; PS->prev[1]=0xff; }
+      if(id==0){ snd_music(-1); snd_stop_ch(1); snd_stop_ch(2); ctl_screen(0); body_clear(); opt2_head(pg); opt2_draw(sel,pg); PS->prev[0]=0xff; PS->prev[1]=0xff; }
+      if(id==1){ snd_music(-1); snd_stop_ch(1); snd_stop_ch(2); ctl_screen(1); body_clear(); opt2_head(pg); opt2_draw(sel,pg); PS->prev[0]=0xff; PS->prev[1]=0xff; }
+      if(id==9){ int ap=1; if(mdp_present()) ap=2; options_page(ap); body_clear(); opt2_head(pg); opt2_draw(sel,pg); PS->tplay=0; PS->prev[0]=0xff; PS->prev[1]=0xff; }
+      if(id==10){ credits_screen(); scr_begin(); opt_style(); opt2_head(pg); opt2_draw(sel,pg); scr_show(); PS->prev[0]=0xff; PS->prev[1]=0xff; }
       if(id==8){ snd_music(-1); snd_stop_ch(1); snd_stop_ch(2); return 0; }
     }
     if(id==5){   /* SCORE RESET: A + B + X + Y + START held together for one second (needs a 6-button pad) */
@@ -933,9 +969,9 @@ static int options_new(void){
     } else PS->rhold=0;
     if(ch){
       if(sel!=osel) PS->rdone=0; else if(id!=5) PS->rdone=0;
-      if(ch==1) opt2_draw(sel,showm,n);
-      if(ch==2){ opt2_val(sel,showm); opt2_name(sel,showm); }
-      if(ch==3){ opt2_ptr(osel,sel); opt2_ptr(sel,sel); opt2_val(osel,showm); opt2_val(sel,showm); opt2_hint(sel,showm); }
+      if(ch==1) opt2_draw(sel,pg);
+      if(ch==2){ opt2_val(sel,pg); opt2_name(sel,pg); }
+      if(ch==3){ opt2_ptr(osel,sel); opt2_ptr(sel,sel); opt2_val(osel,pg); opt2_val(sel,pg); opt2_hint(sel,pg); }
     }
   }
 }
@@ -943,7 +979,7 @@ static int options_entry(void){
 #ifdef UNLIM
   return options_screen();   /* debug build: speed switch, demo recording */
 #else
-  return options_new();
+  return options_page(0);
 #endif
 }
 static int menu_screen(void){

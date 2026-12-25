@@ -430,7 +430,7 @@ for _a in (0x4af68,0x4b008):
             fcells.append(tuple(sum(_g[_cy*8+_y][_cx*8+_x]<<(28-4*_x) for _x in range(8)) for _y in range(8)))
 pal3=list(pal0); pal3[15]=0; pal3[2]=0xA88
 assert len(fcells)==75
-# AMIGA font colour (OPTIONS > FONT COLOR): the same glyph shapes with the Amiga table's grey gradient, flat ink that changes per glyph row (light to dark: EEE, AAA, AAA, 777, 777, 444, 444),
+# AMIGA font colour (OPTIONS > COLOR SCHEME): the same glyph shapes with the Amiga table's grey gradient, flat ink that changes per glyph row (light to dark: EEE, AAA, AAA, 777, 777, 444, 444),
 # in palette line 3 entries 1 5 5 8 8 9 9 (unused by every other cell on that line); the black cell stays index 15. main28.c writes these cells and the four colours at game start when the setting is AMIGA.
 _GR=[1,5,5,8,8,9,9,9]
 def _gcell(rows): return tuple(sum((_GR[y] if v else 15)<<(28-4*x) for x,v in enumerate(r)) for y,r in enumerate(rows))

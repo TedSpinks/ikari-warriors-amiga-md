@@ -762,7 +762,7 @@ static void move_one(struct game *g,struct player *p,struct player *o,int i,int 
   move_player_a(g,p,o,i,s); aim_set(p);
 }
 #define ARC_GREY 0x444   /* the arcade's grey on its title, high-score and level-start screens: RGB (82,80,82) measured from the arcade game = Genesis 0x444 (87); this and the high-score table / OPTIONS / CONTROLS backgrounds were 0x666, too light */
-#define START_GREY ((PS->rk==0)?0x000:ARC_GREY)   /* the level-start background = the high score table's: black with the Amiga FONT COLOR, the arcade grey with ARCADE */
+#define START_GREY ((PS->rk==0)?0x000:ARC_GREY)   /* the level-start background = the high score table's: black with the Amiga COLOR SCHEME, the arcade grey with ARCADE */
 static void load_game_vram(int bg,int sgc){   /* bg 1: the backdrop shows palette line 2 colour 15 (the start grey) until start_game turns the display on, so the screen before (high score table, cutscene) stays its colour while the game loads */
   VDP_CTRL32=CRAM_W(0);
   for(int i=0;i<16;i++) VDP_DATA=pal0[i];
@@ -775,7 +775,7 @@ static void load_game_vram(int bg,int sgc){   /* bg 1: the backdrop shows palett
     VDP_CTRL32=VRAM_W((u32)sc*32);
     for(int i=0;i<sn*8;i++) VDP_DATA32=spr_cells[so*8+i];
   }
-  if(PS->rk==0){   /* FONT COLOR: AMIGA = the in-game font in the Amiga gradient (glyph cells with ink by row; four unused entries of palette line 3) */
+  if(PS->rk==0){   /* COLOR SCHEME: AMIGA = the in-game font in the Amiga gradient (glyph cells with ink by row; four unused entries of palette line 3) */
     VDP_CTRL32=VRAM_W((u32)FONT_BASE*32); for(int i=0;i<N_FONTCELLS*8;i++) VDP_DATA32=font_cells_g[i];
     VDP_CTRL32=CRAM_W(3*32+1*2); VDP_DATA=0xEEE;
     VDP_CTRL32=CRAM_W(3*32+5*2); VDP_DATA=0xAAA;
